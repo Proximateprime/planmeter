@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isHoneypotTriggered,
+  isLocalRateLimited,
+  isSubmittedTooFast,
+  maxAllowedWorkDate,
+  validateUsageLogDraft,
+  type UsageLogDraft,
+} from '../../src/lib/validate';
+
+const NOW = new Date('2026-06-15T12:00:00Z');
+
+function baseDraft(overrides: Partial<UsageLogDraft> = {}): UsageLogDraft {
+  return {
+    plan: 'claude_pro',
+    planOther: '',
+    priceUsd: '20',
+    taskType: 'feature',
+    filesChanged: '5',
+    agentHours: '',
+    prs: '',
+    linesChanged: '',
+    limitWindow: 'monthly',
+    limitPct: '25',
+    workDate: '2026-06-14',
+    note: '',
+    ...overrides,
+  };
+}
+
+describe('validateUsageLogDraft', () => {
+  it('accepts a well-formed draft', () => {
+    const result = validateUsageLogDraft(baseDraft(), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual({});
+    expect(result.value).not.toBeNull();
+  });
+
+  it('requires at least one work measure', () => {
+    const result = validateUsageLogDraft(
+      baseDraft({ filesChanged: '', agentHours: '', prs: '', linesChanged: '' }),
+      NOW,
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.filesChanged).toBeTruthy();
+  });
+
+  it('accepts when only agent hours is provided as the work measure', () => {
+    const result = validateUsageLogDraft(
+      baseDraft({ filesChanged: '', agentHours: '2.5', prs: '', linesChanged: '' }),
+      NOW,
+    );
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects a future work date', () => {
+    const result = validateUsageLogDraft(baseDraft({ workDate: '2026-06-25' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.workDate).toBeTruthy();
+  });
+
+  it('rejects a work date before 2024-01-01', () => {
+    const result = validateUsageLogDraft(baseDraft({ workDate: '2023-12-31' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.workDate).toBeTruthy();
+  });
+
+  it('allows a work date of "tomorrow" (mirrors the DB check of today+1 UTC)', () => {
+    const result = validateUsageLogDraft(baseDraft({ workDate: '2026-06-16' }), NOW);
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects limit_pct of 0', () => {
+    const result = validateUsageLogDraft(baseDraft({ limitPct: '0' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.limitPct).toBeTruthy();
+  });
+
+  it('rejects limit_pct above 100', () => {
+    const result = validateUsageLogDraft(baseDraft({ limitPct: '101' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.limitPct).toBeTruthy();
+  });
+
+  it('accepts limit_pct of exactly 100', () => {
+    const result = validateUsageLogDraft(baseDraft({ limitPct: '100' }), NOW);
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects a note over 500 characters', () => {
+    const result = validateUsageLogDraft(baseDraft({ note: 'x'.repeat(501) }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.note).toBeTruthy();
+  });
+
+  it('accepts a note of exactly 500 characters', () => {
+    const result = validateUsageLogDraft(baseDraft({ note: 'x'.repeat(500) }), NOW);
+    expect(result.valid).toBe(true);
+  });
+
+  it('requires plan_other text when plan is "other"', () => {
+    const result = validateUsageLogDraft(baseDraft({ plan: 'other', planOther: '' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.planOther).toBeTruthy();
+  });
+
+  it('accepts plan "other" when plan_other text is provided', () => {
+    const result = validateUsageLogDraft(baseDraft({ plan: 'other', planOther: 'MyCustomTool' }), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.value?.plan_other).toBe('MyCustomTool');
+  });
+
+  it('rejects plan_other text over 60 characters', () => {
+    const result = validateUsageLogDraft(baseDraft({ plan: 'other', planOther: 'x'.repeat(61) }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.planOther).toBeTruthy();
+  });
+
+  it('rejects an unknown plan id', () => {
+    const result = validateUsageLogDraft(baseDraft({ plan: 'not_a_real_plan' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.plan).toBeTruthy();
+  });
+
+  it('rejects price above 2000', () => {
+    const result = validateUsageLogDraft(baseDraft({ priceUsd: '2001' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.priceUsd).toBeTruthy();
+  });
+
+  it('rejects negative price', () => {
+    const result = validateUsageLogDraft(baseDraft({ priceUsd: '-1' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.priceUsd).toBeTruthy();
+  });
+
+  it('accepts price of 0 (excluded from per-dollar stats downstream, but still a valid log)', () => {
+    const result = validateUsageLogDraft(baseDraft({ priceUsd: '0' }), NOW);
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects files_changed above 5000', () => {
+    const result = validateUsageLogDraft(baseDraft({ filesChanged: '5001' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.filesChanged).toBeTruthy();
+  });
+
+  it('rejects a non-integer files_changed', () => {
+    const result = validateUsageLogDraft(baseDraft({ filesChanged: '5.5' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.filesChanged).toBeTruthy();
+  });
+
+  it('rejects agent_hours above 168', () => {
+    const result = validateUsageLogDraft(baseDraft({ filesChanged: '', agentHours: '169' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.agentHours).toBeTruthy();
+  });
+
+  it('rejects prs above 200', () => {
+    const result = validateUsageLogDraft(baseDraft({ filesChanged: '', prs: '201' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.prs).toBeTruthy();
+  });
+
+  it('rejects lines_changed above 500000', () => {
+    const result = validateUsageLogDraft(baseDraft({ filesChanged: '', linesChanged: '500001' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.linesChanged).toBeTruthy();
+  });
+
+  it('rejects an unknown task type', () => {
+    const result = validateUsageLogDraft(baseDraft({ taskType: 'invalid' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.taskType).toBeTruthy();
+  });
+
+  it('rejects an unknown limit window', () => {
+    const result = validateUsageLogDraft(baseDraft({ limitWindow: 'daily' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.limitWindow).toBeTruthy();
+  });
+});
+
+describe('maxAllowedWorkDate', () => {
+  it('is UTC today + 1 day', () => {
+    expect(maxAllowedWorkDate(new Date('2026-01-31T23:00:00Z'))).toBe('2026-02-01');
+  });
+});
+
+describe('honeypot and timing checks', () => {
+  it('flags a filled honeypot field', () => {
+    expect(isHoneypotTriggered('I am a bot')).toBe(true);
+  });
+
+  it('does not flag an empty honeypot field', () => {
+    expect(isHoneypotTriggered('')).toBe(false);
+  });
+
+  it('does not flag a whitespace-only honeypot field', () => {
+    expect(isHoneypotTriggered('   ')).toBe(false);
+  });
+
+  it('rejects submissions faster than the minimum time on form', () => {
+    expect(isSubmittedTooFast(1000, 1500)).toBe(true);
+  });
+
+  it('accepts submissions after the minimum time on form', () => {
+    expect(isSubmittedTooFast(1000, 5000)).toBe(false);
+  });
+});
+
+describe('isLocalRateLimited', () => {
+  it('allows submission when under the hourly cap', () => {
+    const now = 1_000_000;
+    const timestamps = [now - 1000, now - 2000];
+    expect(isLocalRateLimited(timestamps, now)).toBe(false);
+  });
+
+  it('blocks submission at the hourly cap', () => {
+    const now = 1_000_000;
+    const timestamps = [now - 1, now - 2, now - 3, now - 4, now - 5];
+    expect(isLocalRateLimited(timestamps, now)).toBe(true);
+  });
+
+  it('ignores timestamps older than an hour', () => {
+    const now = 10_000_000;
+    const timestamps = [now - 61 * 60 * 1000, now - 62 * 60 * 1000, now - 63 * 60 * 1000, now - 64 * 60 * 1000, now - 65 * 60 * 1000];
+    expect(isLocalRateLimited(timestamps, now)).toBe(false);
+  });
+});

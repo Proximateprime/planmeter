@@ -1,0 +1,71 @@
+/** Pure statistics helpers: median, quantiles, Tukey-fence outlier flags. */
+
+export function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  return sorted[mid];
+}
+
+/**
+ * Linear-interpolation quantile (same convention as numpy's default / Excel's
+ * PERCENTILE.INC). `q` is in [0, 1].
+ */
+export function quantile(values: number[], q: number): number | null {
+  if (values.length === 0) return null;
+  if (q < 0 || q > 1) throw new Error('quantile: q must be in [0, 1]');
+  const sorted = [...values].sort((a, b) => a - b);
+  if (sorted.length === 1) return sorted[0];
+  const pos = q * (sorted.length - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  if (lo === hi) return sorted[lo];
+  const frac = pos - lo;
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * frac;
+}
+
+export interface Iqr {
+  q1: number;
+  q3: number;
+  iqr: number;
+}
+
+export function iqr(values: number[]): Iqr | null {
+  if (values.length === 0) return null;
+  const q1 = quantile(values, 0.25)!;
+  const q3 = quantile(values, 0.75)!;
+  return { q1, q3, iqr: q3 - q1 };
+}
+
+const MIN_N_FOR_OUTLIERS = 4;
+
+/**
+ * Tukey-fence outlier detection computed on log scale (ln(value + 1)), since
+ * the underlying work/limit/price distributions are right-skewed. Returns a
+ * boolean array parallel to `values`. Requires at least `MIN_N_FOR_OUTLIERS`
+ * values to flag anything (otherwise all false) and ignores non-finite /
+ * negative inputs for the purpose of fence computation (flags them false too,
+ * since they're out of domain for a log transform).
+ */
+export function tukeyOutliersLogScale(values: number[]): boolean[] {
+  const n = values.length;
+  if (n < MIN_N_FOR_OUTLIERS) return values.map(() => false);
+
+  const logValues = values.map((v) => (Number.isFinite(v) && v >= 0 ? Math.log(v + 1) : null));
+  const finiteLogs = logValues.filter((v): v is number => v !== null);
+  if (finiteLogs.length < MIN_N_FOR_OUTLIERS) return values.map(() => false);
+
+  const bounds = iqr(finiteLogs)!;
+  const lowerFence = bounds.q1 - 1.5 * bounds.iqr;
+  const upperFence = bounds.q3 + 1.5 * bounds.iqr;
+
+  return logValues.map((lv) => (lv === null ? false : lv < lowerFence || lv > upperFence));
+}
+
+export function mean(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}

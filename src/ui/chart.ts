@@ -1,0 +1,79 @@
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export interface BarDatum {
+  label: string;
+  value: number;
+  lowSample: boolean;
+}
+
+function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>): SVGElementTagNameMap[K] {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+/**
+ * Builds a simple, accessible horizontal bar chart as inline SVG (no chart
+ * library). `valueFormatter` controls the text shown at the end of each bar.
+ */
+export function renderBarChart(data: BarDatum[], valueFormatter: (v: number) => string, title: string): SVGSVGElement {
+  const rowHeight = 32;
+  const padding = 8;
+  const labelWidth = 170;
+  const chartWidth = 480;
+  const width = labelWidth + chartWidth + 90;
+  const height = Math.max(1, data.length) * rowHeight + padding * 2;
+
+  const svg = svgEl('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    role: 'img',
+    'aria-label': title,
+  });
+
+  const titleNode = document.createElementNS(SVG_NS, 'title');
+  titleNode.textContent = title;
+  svg.appendChild(titleNode);
+
+  const maxValue = Math.max(1e-9, ...data.map((d) => Math.abs(d.value)));
+
+  data.forEach((d, i) => {
+    const y = padding + i * rowHeight;
+    const barMaxWidth = chartWidth;
+    const barWidth = Math.max(2, (Math.abs(d.value) / maxValue) * barMaxWidth);
+
+    const label = svgEl('text', {
+      x: String(labelWidth - 8),
+      y: String(y + rowHeight / 2 + 4),
+      'text-anchor': 'end',
+      'font-size': '12',
+      fill: 'currentColor',
+    });
+    label.textContent = d.label + (d.lowSample ? ' *' : '');
+    svg.appendChild(label);
+
+    const bar = svgEl('rect', {
+      x: String(labelWidth),
+      y: String(y + 4),
+      width: String(barWidth),
+      height: String(rowHeight - 10),
+      rx: '3',
+      fill: d.lowSample ? 'currentColor' : 'var(--accent, #3454d1)',
+      opacity: d.lowSample ? '0.45' : '0.9',
+    });
+    const barTitle = document.createElementNS(SVG_NS, 'title');
+    barTitle.textContent = `${d.label}: ${valueFormatter(d.value)}${d.lowSample ? ' (low sample)' : ''}`;
+    bar.appendChild(barTitle);
+    svg.appendChild(bar);
+
+    const valueText = svgEl('text', {
+      x: String(labelWidth + barWidth + 8),
+      y: String(y + rowHeight / 2 + 4),
+      'font-size': '12',
+      fill: 'currentColor',
+    });
+    valueText.textContent = valueFormatter(d.value);
+    svg.appendChild(valueText);
+  });
+
+  return svg;
+}
