@@ -1,4 +1,17 @@
-import { LIMIT_WINDOW_IDS, PLAN_BY_ID, PLAN_IDS, TASK_TYPE_IDS, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
+import {
+  EFFORT_LEVEL_IDS,
+  HARNESS_IDS,
+  LIMIT_WINDOW_IDS,
+  MODEL_SUGGESTIONS,
+  PLAN_BY_ID,
+  PLAN_IDS,
+  TASK_TYPE_IDS,
+  type EffortLevel,
+  type Harness,
+  type LimitWindow,
+  type PlanId,
+  type TaskType,
+} from '../config/plans';
 import type { UsageLog } from './types';
 
 /** Deterministic PRNG (mulberry32) so example data is stable across renders/tests. */
@@ -44,6 +57,7 @@ export function generateExampleData(count = 40, seed = 42): UsageLog[] {
       filesChanged = Math.round(1 + rand() * 40);
     }
 
+    const hitLimit = rand() < 0.6;
     rows.push({
       id: `example-${i}`,
       created_at: workDate.toISOString(),
@@ -59,6 +73,14 @@ export function generateExampleData(count = 40, seed = 42): UsageLog[] {
       limit_pct: Math.round((5 + rand() * 95) * 100) / 100,
       work_date: workDate.toISOString().slice(0, 10),
       note: rand() < 0.3 ? 'Example note describing the session.' : null,
+      model: rand() < 0.7 ? pick(MODEL_SUGGESTIONS) : null,
+      effort: rand() < 0.5 ? pick(EFFORT_LEVEL_IDS as EffortLevel[]) : null,
+      harness: rand() < 0.5 ? pick(HARNESS_IDS as Harness[]) : null,
+      harness_other: null,
+      parallel_sessions: rand() < 0.3 ? Math.round(1 + rand() * 3) : null,
+      hit_limit: hitLimit,
+      time_to_limit_hours: hitLimit ? Math.round((1 + rand() * 120) * 10) / 10 : null,
+      retries_minutes: rand() < 0.4 ? Math.round(rand() * 60) : null,
     });
   }
 

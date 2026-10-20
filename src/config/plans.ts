@@ -87,3 +87,41 @@ export const LIMIT_WINDOWS: { id: LimitWindow; label: string }[] = [
 ];
 
 export const LIMIT_WINDOW_IDS = LIMIT_WINDOWS.map((w) => w.id) as LimitWindow[];
+
+export type EffortLevel = 'low' | 'medium' | 'high' | 'max' | 'unknown';
+
+export const EFFORT_LEVELS: { id: EffortLevel; label: string }[] = [
+  { id: 'unknown', label: 'Not sure / default' },
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+  { id: 'max', label: 'Max' },
+];
+
+export const EFFORT_LEVEL_IDS = EFFORT_LEVELS.map((e) => e.id) as EffortLevel[];
+
+export type Harness = 'claude_code' | 'codex_cli' | 'cursor' | 'devin' | 'other';
+
+export const HARNESSES: { id: Harness; label: string }[] = [
+  { id: 'claude_code', label: 'Claude Code' },
+  { id: 'codex_cli', label: 'Codex CLI' },
+  { id: 'cursor', label: 'Cursor' },
+  { id: 'devin', label: 'Devin' },
+  { id: 'other', label: 'Other' },
+];
+
+export const HARNESS_IDS = HARNESSES.map((h) => h.id) as Harness[];
+
+/** Free-text suggestions for the model field — not an enum, just an autocomplete list. */
+export const MODEL_SUGGESTIONS: string[] = [
+  'Opus 5.5',
+  'Sonnet',
+  'Haiku',
+  'GPT-5.1',
+  'Codex',
+  'Grok',
+  'Composer',
+  'SWE-1',
+];
+
+export type TimeToLimitUnit = 'hours' | 'days';

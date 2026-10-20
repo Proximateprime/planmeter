@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockUsageLogsInsert } from './helpers';
+import { mockUsageLogsGet, mockUsageLogsInsert } from './helpers';
 
 test('shows validation errors, then a valid submit sends the right payload and shows success', async ({ page }) => {
   const { inserts } = await mockUsageLogsInsert(page);
@@ -8,7 +8,7 @@ test('shows validation errors, then a valid submit sends the right payload and s
   // Clear the min-time-on-form anti-bot guard (<3s submissions are silently rejected).
   await page.waitForTimeout(3200);
 
-  await page.getByRole('button', { name: 'Submit log' }).click();
+  await page.getByRole('button', { name: 'Save session' }).click();
   await expect(page.locator('#error-limitPct')).toBeVisible();
   await expect(page.locator('#error-filesChanged')).toContainText('at least one work measure');
   expect(inserts).toHaveLength(0);
@@ -17,8 +17,8 @@ test('shows validation errors, then a valid submit sends the right payload and s
   await page.locator('#input-limitPct').fill('15');
   const workDate = await page.locator('#input-workDate').inputValue();
 
-  await page.getByRole('button', { name: 'Submit log' }).click();
-  await expect(page.getByRole('heading', { name: 'Logged — thank you' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save session' }).click();
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
 
   expect(inserts).toHaveLength(1);
   expect(inserts[0].body).toMatchObject({
@@ -37,5 +37,46 @@ test('shows validation errors, then a valid submit sends the right payload and s
   });
 
   await page.getByRole('button', { name: 'Log another' }).click();
-  await expect(page.getByRole('heading', { name: 'Log your usage' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Log a session' })).toBeVisible();
+});
+
+test('the "how long did the limit last" amount/unit fields stay hidden until "I hit the limit" is picked', async ({ page }) => {
+  await page.goto('/#/log');
+  await expect(page.locator('#field-timeToLimit')).toBeHidden();
+  await page.getByText("I hit the limit after…").click();
+  await expect(page.locator('#field-timeToLimit')).toBeVisible();
+});
+
+test('logging a session with model, effort, and time-to-limit appears in Compare and My sessions', async ({ page }) => {
+  const { inserts } = await mockUsageLogsInsert(page);
+  await mockUsageLogsGet(page, []);
+
+  await page.goto('/#/log');
+  await page.waitForTimeout(3200);
+
+  await page.locator('#input-plan').selectOption('devin');
+  await page.locator('#input-priceUsd').fill('500');
+  await page.locator('#input-model').fill('Opus 5.5');
+  await page.locator('#input-effort').selectOption('high');
+  await page.locator('#input-filesChanged').fill('8');
+  await page.locator('#input-limitPct').fill('40');
+  await page.getByText("I hit the limit after…").click();
+  await page.locator('#input-timeToLimitValue').fill('2');
+  await page.locator('#input-timeToLimitUnit').selectOption('days');
+
+  await page.getByRole('button', { name: 'Save session' }).click();
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+
+  expect(inserts).toHaveLength(1);
+  expect(inserts[0].body).toMatchObject({
+    plan: 'devin',
+    model: 'Opus 5.5',
+    effort: 'high',
+    hit_limit: true,
+    time_to_limit_hours: 48,
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /My sessions \(1\)/ })).toBeVisible();
+  await expect(page.locator('.card', { hasText: 'My sessions' })).toContainText('Devin');
 });

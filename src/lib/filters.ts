@@ -9,6 +9,7 @@ export interface LogFilters {
   limitWindows: LimitWindow[]; // empty = all
   dateFrom: string | null; // YYYY-MM-DD, inclusive
   dateTo: string | null; // YYYY-MM-DD, inclusive
+  models?: string[]; // empty/omitted = all; case-insensitive exact match on UsageLog.model
 }
 
 export const DEFAULT_FILTERS: LogFilters = {
@@ -17,6 +18,7 @@ export const DEFAULT_FILTERS: LogFilters = {
   limitWindows: [],
   dateFrom: null,
   dateTo: null,
+  models: [],
 };
 
 function toDateStr(d: Date): string {
@@ -40,6 +42,10 @@ export function filterLogs(logs: UsageLog[], filters: LogFilters): UsageLog[] {
     if (filters.limitWindows.length > 0 && !filters.limitWindows.includes(log.limit_window)) return false;
     if (filters.dateFrom && log.work_date < filters.dateFrom) return false;
     if (filters.dateTo && log.work_date > filters.dateTo) return false;
+    if (filters.models && filters.models.length > 0) {
+      const logModel = (log.model ?? '').trim().toLowerCase();
+      if (!filters.models.some((m) => m.trim().toLowerCase() === logModel)) return false;
+    }
     return true;
   });
 }

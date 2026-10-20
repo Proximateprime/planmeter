@@ -1,4 +1,4 @@
-import type { LimitWindow, PlanId, TaskType } from '../config/plans';
+import type { EffortLevel, Harness, LimitWindow, PlanId, TaskType } from '../config/plans';
 
 /** Row shape as stored in / read from public.usage_logs. */
 export interface UsageLog {
@@ -16,6 +16,15 @@ export interface UsageLog {
   limit_pct: number;
   work_date: string; // YYYY-MM-DD
   note: string | null;
+  // Added in 0002_details.sql — all optional.
+  model: string | null;
+  effort: EffortLevel | null;
+  harness: Harness | null;
+  harness_other: string | null;
+  parallel_sessions: number | null;
+  hit_limit: boolean | null;
+  time_to_limit_hours: number | null;
+  retries_minutes: number | null;
 }
 
 /** Fields the anon role is allowed to insert. */

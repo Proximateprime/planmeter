@@ -18,6 +18,14 @@ function makeLog(overrides: Partial<UsageLog> = {}): UsageLog {
     limit_pct: 25,
     work_date: '2026-06-01',
     note: null,
+    model: null,
+    effort: null,
+    harness: null,
+    harness_other: null,
+    parallel_sessions: null,
+    hit_limit: null,
+    time_to_limit_hours: null,
+    retries_minutes: null,
     ...overrides,
   };
 }

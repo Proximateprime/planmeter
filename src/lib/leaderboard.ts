@@ -12,6 +12,8 @@ export const WORK_MEASURES: { id: WorkMeasure; label: string }[] = [
   { id: 'lines_changed', label: 'Lines changed' },
 ];
 
+export const WORK_MEASURE_IDS = WORK_MEASURES.map((m) => m.id) as WorkMeasure[];
+
 export type MetricBasis = 'perDollar' | 'perPctLimit';
 
 export const MIN_SAMPLE_SIZE = 5;
@@ -21,7 +23,7 @@ export function measureValue(log: UsageLog, measure: WorkMeasure): number | null
   return log[measure];
 }
 
-/** The normalised metric value (per-dollar or per-1%-of-limit) for one log, or null if undefined/excluded (e.g. price 0). */
+/** The normalized metric value (per-dollar or per-1%-of-limit) for one log, or null if undefined/excluded (e.g. price 0). */
 export function metricValue(log: UsageLog, measure: WorkMeasure, basis: MetricBasis): number | null {
   const work = measureValue(log, measure);
   if (work === null) return null;

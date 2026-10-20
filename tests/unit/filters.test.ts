@@ -18,6 +18,14 @@ function makeLog(overrides: Partial<UsageLog> = {}): UsageLog {
     limit_pct: 25,
     work_date: '2026-06-01',
     note: null,
+    model: null,
+    effort: null,
+    harness: null,
+    harness_other: null,
+    parallel_sessions: null,
+    hit_limit: null,
+    time_to_limit_hours: null,
+    retries_minutes: null,
     ...overrides,
   };
 }
@@ -55,6 +63,17 @@ describe('filterLogs', () => {
     ];
     const result = filterLogs(logs, { ...DEFAULT_FILTERS, dateFrom: '2026-06-01', dateTo: '2026-06-30' });
     expect(result.map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('filters by model (case-insensitive exact match)', () => {
+    const logs = [makeLog({ id: 'a', model: 'Opus 5.5' }), makeLog({ id: 'b', model: 'Sonnet' }), makeLog({ id: 'c', model: null })];
+    const result = filterLogs(logs, { ...DEFAULT_FILTERS, models: ['opus 5.5'] });
+    expect(result.map((r) => r.id)).toEqual(['a']);
+  });
+
+  it('empty models filter does not exclude anything', () => {
+    const logs = [makeLog({ id: 'a', model: 'Opus 5.5' }), makeLog({ id: 'b', model: null })];
+    expect(filterLogs(logs, { ...DEFAULT_FILTERS, models: [] })).toHaveLength(2);
   });
 
   it('combines multiple filters with AND semantics', () => {

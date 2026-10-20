@@ -4,17 +4,15 @@ export function renderHero(): HTMLElement {
   const section = document.createElement('section');
   section.className = 'hero';
   section.innerHTML = `
-    <h1>What does your AI coding plan actually give you?</h1>
+    <h1>How much work does your AI plan actually get you?</h1>
     <p>
-      PlanMeter collects structured, comparable logs of real work delivered per AI coding
-      subscription &mdash; files changed, PRs merged, agent hours, lines touched &mdash; measured
-      against the % of your usage limit it cost. We report <strong>medians</strong>, flag
-      outliers, and never write seed data: every number on this site came from someone who
-      logged it.
+      People log real sessions: the plan, the model, what got done, and how much of the limit it
+      used. You compare plans by results, not by the pricing page &mdash; Devin vs Claude Max 20x,
+      Cursor Ultra vs Claude Max 5x, whatever you're actually deciding between.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="${routeHref('log')}">Log your usage</a>
-      <a class="btn" href="${routeHref('about')}">How this works</a>
+      <a class="btn primary" href="${routeHref('log')}">Log a session</a>
+      <a class="btn" href="${routeHref('about')}">How the numbers work</a>
     </div>
   `;
   return section;

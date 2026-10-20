@@ -29,19 +29,39 @@ export interface SubmitResult {
   ok: boolean;
   rateLimited: boolean;
   errorMessage: string | null;
+  id: string | null;
 }
 
 export async function insertUsageLog(row: UsageLogInsert): Promise<SubmitResult> {
   const supabase = getSupabaseClient();
-  const { error } = await supabase.from('usage_logs').insert(row);
+  const { data, error } = await supabase.from('usage_logs').insert(row).select('id').single();
 
   if (!error) {
-    return { ok: true, rateLimited: false, errorMessage: null };
+    return { ok: true, rateLimited: false, errorMessage: null, id: (data as { id: string } | null)?.id ?? null };
   }
 
   if (isRateLimitedMessage(error.message)) {
-    return { ok: false, rateLimited: true, errorMessage: RATE_LIMITED_FRIENDLY_MESSAGE };
+    return { ok: false, rateLimited: true, errorMessage: RATE_LIMITED_FRIENDLY_MESSAGE, id: null };
   }
 
-  return { ok: false, rateLimited: false, errorMessage: error.message };
+  return { ok: false, rateLimited: false, errorMessage: error.message, id: null };
+}
+
+export interface FeedbackInsert {
+  app: 'planmeter';
+  message: string;
+  email: string | null;
+  name: string | null;
+  page: string | null;
+}
+
+export async function insertFeedback(row: FeedbackInsert): Promise<SubmitResult> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.from('app_feedback').insert(row);
+
+  if (!error) return { ok: true, rateLimited: false, errorMessage: null, id: null };
+  if (isRateLimitedMessage(error.message)) {
+    return { ok: false, rateLimited: true, errorMessage: RATE_LIMITED_FRIENDLY_MESSAGE, id: null };
+  }
+  return { ok: false, rateLimited: false, errorMessage: error.message, id: null };
 }

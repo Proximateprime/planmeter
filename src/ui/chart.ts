@@ -57,7 +57,7 @@ export function renderBarChart(data: BarDatum[], valueFormatter: (v: number) => 
       width: String(barWidth),
       height: String(rowHeight - 10),
       rx: '3',
-      fill: d.lowSample ? 'currentColor' : 'var(--accent, #3454d1)',
+      fill: d.lowSample ? 'currentColor' : 'var(--brand, #0e7c66)',
       opacity: d.lowSample ? '0.45' : '0.9',
     });
     const barTitle = document.createElementNS(SVG_NS, 'title');

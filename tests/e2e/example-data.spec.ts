@@ -5,10 +5,10 @@ test('the example-data toggle shows the example-data banner and never calls inse
   await mockUsageLogsGet(page, []);
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { name: 'No entries yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /No sessions logged yet/ })).toBeVisible();
 
   await page.locator('#filter-example').check();
 
-  await expect(page.getByText('Example data — not real submissions')).toBeVisible();
+  await expect(page.getByText('Example data. These numbers are made up.')).toBeVisible();
   await expect(page.getByRole('heading', { name: /Leaderboard/ })).toBeVisible();
 });

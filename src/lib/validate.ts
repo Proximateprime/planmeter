@@ -1,4 +1,17 @@
-import { LIMIT_WINDOW_IDS, PLAN_IDS, TASK_TYPE_IDS, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
+import {
+  EFFORT_LEVEL_IDS,
+  HARNESS_IDS,
+  LIMIT_WINDOW_IDS,
+  PLAN_IDS,
+  TASK_TYPE_IDS,
+  type EffortLevel,
+  type Harness,
+  type LimitWindow,
+  type PlanId,
+  type TaskType,
+  type TimeToLimitUnit,
+} from '../config/plans';
+import { timeToLimitHours } from './time-to-limit';
 import type { UsageLogInsert } from './types';
 
 /** Raw, string-based form state (what text inputs actually hold). */
@@ -15,6 +28,15 @@ export interface UsageLogDraft {
   limitPct: string;
   workDate: string; // YYYY-MM-DD
   note: string;
+  model: string;
+  effort: string;
+  harness: string;
+  harnessOther: string;
+  parallelSessions: string;
+  limitOutcome: 'hit' | 'not_hit' | ''; // whether they hit the limit at all
+  timeToLimitValue: string;
+  timeToLimitUnit: TimeToLimitUnit;
+  retriesMinutes: string;
 }
 
 export type FieldErrors = Partial<Record<keyof UsageLogDraft, string>>;
@@ -136,6 +158,64 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     errors.note = 'Keep notes under 500 characters.';
   }
 
+  // model (free text, optional, max 60)
+  const modelTrimmed = draft.model.trim();
+  if (modelTrimmed.length > 60) {
+    errors.model = 'Keep it under 60 characters.';
+  }
+
+  // effort (optional)
+  const effortTrimmed = draft.effort.trim();
+  if (effortTrimmed !== '' && !EFFORT_LEVEL_IDS.includes(effortTrimmed as EffortLevel)) {
+    errors.effort = 'Choose a valid effort level.';
+  }
+
+  // harness (optional)
+  const harnessTrimmed = draft.harness.trim();
+  if (harnessTrimmed !== '' && !HARNESS_IDS.includes(harnessTrimmed as Harness)) {
+    errors.harness = 'Choose a valid tool.';
+  }
+  const harnessOtherTrimmed = draft.harnessOther.trim();
+  if (harnessOtherTrimmed.length > 60) {
+    errors.harnessOther = 'Keep it under 60 characters.';
+  }
+
+  // parallel sessions (optional, 1-20 integer)
+  const parallelSessions = parseOptionalNumber(draft.parallelSessions);
+  if (parallelSessions === undefined) {
+    errors.parallelSessions = 'Enter a whole number.';
+  } else if (
+    parallelSessions !== null &&
+    (parallelSessions < 1 || parallelSessions > 20 || !Number.isInteger(parallelSessions))
+  ) {
+    errors.parallelSessions = 'Parallel sessions must be a whole number from 1 to 20.';
+  }
+
+  // limit outcome + time to limit
+  let hitLimit: boolean | null = null;
+  let timeToLimitHoursValue: number | null = null;
+  if (draft.limitOutcome === 'not_hit') {
+    hitLimit = false;
+  } else if (draft.limitOutcome === 'hit') {
+    hitLimit = true;
+    const amount = parseOptionalNumber(draft.timeToLimitValue);
+    if (amount === undefined || amount === null) {
+      errors.timeToLimitValue = 'Enter how long it took.';
+    } else if (amount <= 0 || amount > (draft.timeToLimitUnit === 'days' ? 90 : 2000)) {
+      errors.timeToLimitValue = 'That number looks off.';
+    } else {
+      timeToLimitHoursValue = timeToLimitHours(amount, draft.timeToLimitUnit);
+    }
+  }
+
+  // retries minutes (optional, 0-600)
+  const retriesMinutes = parseOptionalNumber(draft.retriesMinutes);
+  if (retriesMinutes === undefined) {
+    errors.retriesMinutes = 'Enter a whole number of minutes.';
+  } else if (retriesMinutes !== null && (retriesMinutes < 0 || retriesMinutes > 600 || !Number.isInteger(retriesMinutes))) {
+    errors.retriesMinutes = 'Retry/fix-up minutes must be a whole number from 0 to 600.';
+  }
+
   const valid = Object.keys(errors).length === 0;
   if (!valid) {
     return { valid, errors, value: null };
@@ -154,6 +234,14 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     limit_pct: limitPct,
     work_date: draft.workDate,
     note: draft.note.trim() === '' ? null : draft.note,
+    model: modelTrimmed === '' ? null : modelTrimmed,
+    effort: effortTrimmed === '' ? null : (effortTrimmed as EffortLevel),
+    harness: harnessTrimmed === '' ? null : (harnessTrimmed as Harness),
+    harness_other: harnessOtherTrimmed === '' ? null : harnessOtherTrimmed,
+    parallel_sessions: parallelSessions ?? null,
+    hit_limit: hitLimit,
+    time_to_limit_hours: timeToLimitHoursValue,
+    retries_minutes: retriesMinutes ?? null,
   };
 
   return { valid: true, errors: {}, value };

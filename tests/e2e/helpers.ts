@@ -15,6 +15,14 @@ export interface MockLog {
   limit_pct: number;
   work_date: string;
   note: string | null;
+  model?: string | null;
+  effort?: string | null;
+  harness?: string | null;
+  harness_other?: string | null;
+  parallel_sessions?: number | null;
+  hit_limit?: boolean | null;
+  time_to_limit_hours?: number | null;
+  retries_minutes?: number | null;
 }
 
 export function makeLog(overrides: Partial<MockLog> = {}): MockLog {
@@ -33,6 +41,14 @@ export function makeLog(overrides: Partial<MockLog> = {}): MockLog {
     limit_pct: 20,
     work_date: '2026-06-01',
     note: null,
+    model: null,
+    effort: null,
+    harness: null,
+    harness_other: null,
+    parallel_sessions: null,
+    hit_limit: null,
+    time_to_limit_hours: null,
+    retries_minutes: null,
     ...overrides,
   };
 }
@@ -58,6 +74,18 @@ export async function mockUsageLogsGet(page: Page, rows: MockLog[]): Promise<voi
       contentType: 'application/json',
       body: JSON.stringify(rows),
     });
+  });
+}
+
+/** Mocks a GET that hangs forever (never resolves) — used to exercise the 10s loading timeout. */
+export async function mockUsageLogsGetHangs(page: Page): Promise<void> {
+  await page.route('**/rest/v1/usage_logs**', async (route: Route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    // Never fulfill/abort: simulates a request that never completes.
+    await new Promise(() => {});
   });
 }
 
@@ -89,6 +117,38 @@ export async function mockUsageLogsInsert(
           details: null,
           hint: null,
         }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: `mock-${inserts.length}` }),
+    });
+  });
+  return { inserts };
+}
+
+export async function mockAppFeedbackInsert(
+  page: Page,
+  options: { fail?: boolean } = {},
+): Promise<{ inserts: CapturedInsert[] }> {
+  const inserts: CapturedInsert[] = [];
+  await page.route('**/rest/v1/app_feedback**', async (route: Route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    const body = request.postDataJSON();
+    inserts.push({ body });
+
+    if (options.fail) {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'XX000', message: 'internal error', details: null, hint: null }),
       });
       return;
     }

@@ -1,12 +1,39 @@
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
 import './ui/styles.css';
 import { getSupabaseClient, ConfigError } from './lib/supabase';
 import { renderAbout } from './ui/about';
 import { renderCompare } from './ui/compare';
+import { openFeedbackDialog } from './ui/feedback';
 import { renderForm } from './ui/form';
 import { renderHero } from './ui/hero';
+import { renderPrivacy } from './ui/privacy';
 import { currentRoute, onRouteChange, routeHref, type Route } from './ui/router';
+import { renderVs } from './ui/vs';
 
 const appRoot = document.getElementById('app')!;
+
+const LOGO_SVG = `
+<svg width="28" height="28" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+  <path d="M6 38 A18 18 0 0 1 42 38" fill="none" stroke="#E3E5E0" stroke-width="5" stroke-linecap="round" />
+  <path d="M6 38 A18 18 0 0 1 30.5 21.2" fill="none" stroke="#0E7C66" stroke-width="5" stroke-linecap="round" />
+  <line x1="24" y1="38" x2="14" y2="27" stroke="#111827" stroke-width="2.5" stroke-linecap="round" />
+  <circle cx="24" cy="38" r="3" fill="#111827" />
+  <line x1="8" y1="34" x2="11.2" y2="33.2" stroke="#111827" stroke-width="2" stroke-linecap="round" />
+  <line x1="24" y1="20" x2="24" y2="23.4" stroke="#111827" stroke-width="2" stroke-linecap="round" />
+  <line x1="40" y1="34" x2="36.8" y2="33.2" stroke="#111827" stroke-width="2" stroke-linecap="round" />
+</svg>`;
+
+const ROUTE_TITLES: Record<Route, string> = {
+  compare: 'PlanMeter · Compare AI coding plans by real usage',
+  log: 'Log a session · PlanMeter',
+  about: 'How it works · PlanMeter',
+  vs: 'Head to head · PlanMeter',
+  privacy: 'Privacy · PlanMeter',
+};
 
 function renderConfigError(message: string): void {
   appRoot.innerHTML = '';
@@ -26,11 +53,12 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
   header.className = 'site-header';
   header.innerHTML = `
     <div class="container bar">
-      <a class="brand" href="${routeHref('compare')}">PlanMeter<small>measured AI plan usage logs</small></a>
+      <a class="brand" href="${routeHref('compare')}">${LOGO_SVG}<span class="brand-word"><span class="ink">Plan</span><span class="brand-ink">Meter</span></span></a>
       <nav class="main-nav" aria-label="Main">
         <a href="${routeHref('compare')}" data-route="compare">Compare</a>
-        <a href="${routeHref('log')}" data-route="log">Log usage</a>
-        <a href="${routeHref('about')}" data-route="about">About</a>
+        <a href="${routeHref('vs')}" data-route="vs">Head to head</a>
+        <a href="${routeHref('log')}" data-route="log">Log a session</a>
+        <a href="${routeHref('about')}" data-route="about">How it works</a>
       </nav>
     </div>
   `;
@@ -39,7 +67,17 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
 
   const footer = document.createElement('footer');
   footer.className = 'site-footer';
-  footer.innerHTML = `<div class="container">Not affiliated with any AI vendor. &middot; Self-reported data, no accounts.</div>`;
+  footer.innerHTML = `
+    <div class="container footer-inner">
+      <p>Free while in early access.</p>
+      <p>Not affiliated with Anthropic, OpenAI, Cursor, Cognition, xAI or GitHub. Self-reported data.</p>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="${routeHref('privacy')}">Privacy</a>
+        <button type="button" id="feedback-link" class="link-btn">What else do you need?</button>
+      </nav>
+    </div>
+  `;
+  footer.querySelector('#feedback-link')!.addEventListener('click', () => openFeedbackDialog());
 
   return { header, main, footer };
 }
@@ -52,11 +90,16 @@ function markActiveNav(header: HTMLElement, route: Route): void {
 
 function renderRoute(main: HTMLElement, route: Route): void {
   main.innerHTML = '';
+  document.title = ROUTE_TITLES[route];
   if (route === 'compare') {
     main.appendChild(renderHero());
     main.appendChild(renderCompare());
   } else if (route === 'log') {
     main.appendChild(renderForm());
+  } else if (route === 'vs') {
+    main.appendChild(renderVs());
+  } else if (route === 'privacy') {
+    main.appendChild(renderPrivacy());
   } else {
     main.appendChild(renderAbout());
   }

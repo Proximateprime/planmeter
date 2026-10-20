@@ -1,0 +1,53 @@
+export function renderPrivacy(): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'container';
+  section.innerHTML = `
+    <div class="card">
+      <h2>Privacy</h2>
+      <p>Plain words, no legal filler. Free while in early access.</p>
+
+      <h3>What's stored</h3>
+      <p>
+        When you log a session: the plan, price, model, effort level, tool/harness, task type,
+        work measures (files/lines/hours/PRs), % of limit used and its window, how long the
+        limit lasted (if you logged that), retry/fix-up minutes, the date, and an optional note.
+        There are no accounts, no names, no emails collected on the log form.
+      </p>
+      <p>
+        If you use the feedback form: your message, and your name/email only if you choose to
+        type them in.
+      </p>
+      <p>
+        For abuse control, the database briefly keeps a <strong>salted hash</strong> of your IP
+        address (never the IP itself) to enforce a submission rate limit. That hash is deleted
+        after 2 days and is never exposed to the public API.
+      </p>
+
+      <h3>Where it's stored</h3>
+      <p>
+        Supabase (Postgres), hosted on their free tier in US-East. The site itself is hosted on
+        Netlify.
+      </p>
+
+      <h3>Who can see it</h3>
+      <p>
+        Usage logs are public by design &mdash; that's the point of the app, so anyone can read
+        and compare them. Only I (the app owner) can see feedback-form submissions; they're
+        insert-only from the app's side, meaning the public app itself can't read them back.
+      </p>
+
+      <h3>What never happens</h3>
+      <p>Nothing here is sold, and nothing is used for ads. There's no tracking/analytics script.</p>
+
+      <h3>Deleting your data</h3>
+      <p>
+        There are no accounts, so there's nothing tied to you to delete automatically. Local-only
+        "My sessions" live in your browser's storage and you can clear them any time from the
+        compare view. If you want a specific submitted log removed from the public database,
+        use the feedback form with enough detail to find it (date, plan, and task type) and
+        I'll take care of it.
+      </p>
+    </div>
+  `;
+  return section;
+}

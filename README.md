@@ -1,42 +1,51 @@
 # PlanMeter
 
-Measured, comparable logs of what AI coding subscriptions (Claude Pro/Max, Cursor, ChatGPT/Codex,
-Grok, Devin, GitHub Copilot, etc.) actually deliver — structured self-reported data, median-based
-comparisons, and automatic outlier flagging, instead of anecdotes.
+Compare AI coding plans by what they actually deliver: work per dollar, and how long the usage
+limit lasts. Built directly off real questions people were asking on X — "how much usage does
+Devin give vs Claude Max 200", "does the $200 plan feel like 2x the $100 one" — instead of
+guessing from pricing pages.
 
-No accounts. No seed/fake data in the database — the compare view only shows real submissions
-(with an opt-in, clearly-labelled client-side "example data" preview for layout purposes).
+No accounts. No fake data in the database — the compare view only shows real submissions, with an
+opt-in, clearly-labeled "example data" preview for layout purposes. Free while in early access.
 
 ## How it works
 
-1. **Log usage** (`/#/log`): pick your plan, confirm its price, record what you produced (files
-   changed, lines changed, agent hours, PRs merged — at least one), and what % of your plan's
-   usage limit that cost, plus which window (5-hour / weekly / monthly) and the date.
-2. **Compare** (`/#/`, the default landing view below the hero): filters by plan / task type /
-   limit window / date range, a leaderboard of medians with outlier flags, an inline SVG bar
-   chart, a paginated raw-entries table, and CSV export.
-3. **About** (`/#/about`): the full methodology.
+1. **Log a session** (`/#/log`): plan, price, model, effort level, harness/tool, what got done
+   (files/lines/agent hours/PRs — at least one), % of your plan's limit it cost, the window
+   (5-hour / weekly / monthly), how long the limit lasted (or that you didn't hit it), and
+   retry/fix-up minutes. Under a minute.
+2. **Compare** (`/#/`): checkbox-chip filters (plan, task type, model, limit window, date range),
+   a column picker, a "my plans only" toggle, a leaderboard of medians with outlier flags, an
+   inline SVG bar chart, a paginated raw-entries table, and CSV export. Filters persist in the URL
+   and in local storage.
+3. **Head to head** (`/#/vs?a=<plan>&b=<plan>`): pick two plans, see medians side by side — work
+   per $, % of limit by task type, median time-to-limit — with sample sizes and a plain-English
+   "not enough logs yet" line below n = 5. Shareable URL.
+4. **My sessions**: entries you submit are remembered locally (ids + your own copy) so you can see
+   your own history and delete them — still no accounts.
+5. **How it works** (`/#/about`): the full methodology. **Privacy** (`/#/privacy`): what's stored
+   and who can see it.
 
 ### Methodology summary
 
-- **Median, not mean**, per plan per metric — work output is right-skewed (a few huge sessions
-  shouldn't set everyone else's expectations), so the median stays representative. We also show
-  the interquartile range (p25–p75).
-- **Outliers** are flagged with Tukey fences (`< Q1 − 1.5×IQR` or `> Q3 + 1.5×IQR`), computed on
-  a log scale (`ln(value + 1)`) because the underlying data is skewed. A plan needs at least 4
-  entries for a metric before anything gets flagged. An "exclude flagged outliers" toggle
-  (on by default) drops them from the median/IQR math; they're still visible (and marked) in the
-  raw entries table.
-- **Cross-window normalisation**: to compare "% of limit used" across 5-hour/weekly/monthly
-  windows, we convert to a monthly-equivalent percentage by dividing by how many resets of that
-  window fit in an average month (30.44 days). This is a **ceiling comparison** — it assumes you
-  could fully exhaust every reset of a short window all month, which is optimistic. `work_per_dollar
-  = work / (price × monthlyEquivalentPct / 100)`; entries with price $0 are excluded from
-  per-dollar stats.
+- **Median, not mean**, per plan per metric — work output is right-skewed, so the median stays
+  representative. The interquartile range (p25–p75) is shown alongside it.
+- **Outliers** are flagged with Tukey fences (`< Q1 − 1.5×IQR` or `> Q3 + 1.5×IQR`), computed on a
+  log scale (`ln(value + 1)`). A plan needs at least 4 entries for a metric before anything gets
+  flagged. "Ignore outliers" (on by default) drops them from the median/IQR math; they're still
+  visible (and marked) in the raw entries table.
+- **Cross-window normalization**: to compare "% of limit used" across 5-hour/weekly/monthly
+  windows, it converts to a monthly-equivalent percentage by dividing by how many resets of that
+  window fit in an average month (30.44 days). This is a **ceiling comparison**. `work per $ =
+  work / (price × monthlyEquivalentPct / 100)`; entries with price $0 are excluded from per-dollar
+  stats.
+- **Time-to-limit** is normalized to hours (days × 24) so entries logged in different units are
+  comparable.
 - **Low-sample plans** (n < 5 for the selected metric) get a "low sample" badge and are ranked
-  below plans with enough data.
-- See `src/lib/stats.ts`, `src/lib/normalize.ts`, and `src/lib/leaderboard.ts` for the exact pure
-  functions (all unit tested), and `/#/about` for the full write-up shown in the app.
+  below plans with enough data; the head-to-head view refuses to show a verdict below that bar.
+- See `src/lib/stats.ts`, `src/lib/normalize.ts`, `src/lib/leaderboard.ts`, `src/lib/time-to-limit.ts`,
+  and `src/lib/vs-stats.ts` for the exact pure functions (all unit tested), and `/#/about` for the
+  full write-up shown in the app.
 
 ### Limitations
 
@@ -46,35 +55,38 @@ can and do override them. Treat this as directional, not authoritative.
 
 ### Privacy
 
-No accounts, no tracking. We store exactly what the form submits (plan, price, task type, work
-measures, % of limit + window, date, optional note). For abuse control, the database keeps a
-**salted hash** of the submitter's IP (never the IP itself) for up to 2 days, used only to enforce
-a rate limit of 5 submissions/hour and 20/day. That table is not exposed to the public API.
+See `/#/privacy` in the app for the full plain-language write-up. Short version: no accounts; the
+log form stores exactly what you submit; the database briefly keeps a salted hash of the
+submitter's IP (never the IP itself, deleted after 2 days) to rate-limit abuse; the feedback form
+is insert-only from the app's side, so only the app owner can read submissions; nothing is sold or
+used for ads.
 
 ## Backend
 
-Supabase table `public.usage_logs` — schema, constraints, RLS policies, and the rate-limiting
-trigger all live in [`supabase/migrations/0001_usage_logs.sql`](./supabase/migrations/0001_usage_logs.sql)
-(already applied; this app does not create or alter any Supabase objects). Summary:
+Supabase tables, schema, RLS, and rate-limiting:
 
-- `anon` role can `SELECT *` (public read) and `INSERT` only the client-submittable columns
-  (`plan, plan_other, price_usd, task_type, files_changed, agent_hours, prs, lines_changed,
-  limit_window, limit_pct, work_date, note`) — no update/delete.
-- A `before insert` trigger rate-limits to 5 inserts/hour and 20/day per (salted-hashed) IP,
-  raising an error whose message is prefixed `rate_limited:`; the app shows a friendly message
-  for that case instead of a raw Postgres error.
-- A check constraint requires at least one of `files_changed` / `agent_hours` / `prs` /
-  `lines_changed` to be non-null. All client-side validation in `src/lib/validate.ts` mirrors
-  every constraint in the migration (enum values, numeric ranges, date bounds, text lengths).
+- [`supabase/migrations/0001_usage_logs.sql`](./supabase/migrations/0001_usage_logs.sql) — the
+  base `public.usage_logs` table (already applied).
+- [`supabase/migrations/0002_details.sql`](./supabase/migrations/0002_details.sql) — additive,
+  idempotent columns for the model/effort/harness/parallel-sessions/time-to-limit/retries fields,
+  plus a matching insert grant. **Not yet applied.**
+- [`supabase/migrations/0003_app_feedback.sql`](./supabase/migrations/0003_app_feedback.sql) — a
+  shared, insert-only `public.app_feedback` table (same file ships identically across PlanMeter /
+  QuoteDrop / AgentConfig) with its own salted-IP rate limit. **Not yet applied.**
 
-The app never uses a service-role key — only the publishable anon key, via
-`@supabase/supabase-js` v2.
+`anon`/`authenticated` can `SELECT *` on `usage_logs` (public read) and `INSERT` only the
+client-submittable columns; no update/delete. `app_feedback` is insert-only for anon/authenticated
+— no select/update/delete, so the public app itself can never read feedback back. Both tables rate
+-limit via a `before insert` trigger that raises an error prefixed `rate_limited:`, which the app
+turns into a friendly message. The app never uses a service-role key — only the publishable anon
+key, via `@supabase/supabase-js` v2.
 
 ## Tech stack
 
-Vite + TypeScript (vanilla, no framework), `@supabase/supabase-js` v2, Vitest (unit tests),
-Playwright + Chromium (e2e tests, Supabase mocked via `page.route` for determinism). No external
-fonts or CDNs; inline SVG for the bar chart. Hash-based routing (`#/`, `#/log`, `#/about`).
+Vite + TypeScript (vanilla, no framework), `@supabase/supabase-js` v2, self-hosted IBM Plex
+Sans/Mono via `@fontsource`, Vitest (unit tests), Playwright + Chromium (e2e tests, Supabase
+mocked via `page.route` for determinism). Hash-based routing (`#/`, `#/log`, `#/about`, `#/vs`,
+`#/privacy`).
 
 ## Running locally
 
@@ -107,15 +119,15 @@ crashing (see `src/lib/supabase.ts` / `main.ts`).
 ## Testing
 
 ```bash
-npm test            # Vitest — 90+ unit tests over stats/normalize/validate/csv/filters/leaderboard/etc.
+npm test            # Vitest — 144 unit tests
 npm run test:e2e     # Playwright — builds, serves via `vite preview`, and runs headless Chromium
 npm run test:all     # both
 ```
 
 `test:e2e` builds with a dummy-but-valid-looking Supabase config by default (see
-`playwright.config.ts`) because every mocked spec intercepts `**/rest/v1/usage_logs**` via
-`page.route` and never touches the real network. The one exception is
-`tests/e2e/live.spec.ts`, which is skipped unless both `LIVE=1` and `BASE_URL` are set, e.g.:
+`playwright.config.ts`) because every mocked spec intercepts `**/rest/v1/usage_logs**` and
+`**/rest/v1/app_feedback**` via `page.route` and never touches the real network. The one exception
+is `tests/e2e/live.spec.ts`, which is skipped unless both `LIVE=1` and `BASE_URL` are set, e.g.:
 
 ```bash
 LIVE=1 BASE_URL=https://your-deployed-site.netlify.app npx playwright test tests/e2e/live.spec.ts
@@ -123,14 +135,20 @@ LIVE=1 BASE_URL=https://your-deployed-site.netlify.app npx playwright test tests
 
 That test loads the real deployment, asserts it fetched from the real Supabase REST endpoint with
 no console errors, and checks that either the empty state or a real leaderboard renders. It never
-inserts data.
+inserts data. Set `LIVE_WRITE=1` in addition to also run the one test that writes (and expects you
+to delete) a single real row.
+
+## Screenshots
+
+`screenshots/after/` has desktop + mobile shots of compare (empty), compare with example data (with
+the banner), the log form, the head-to-head view, My sessions, and About, generated by
+`node scripts/screenshots.mjs` against a locally built+served app with a mocked empty backend.
 
 ## Deploying (Netlify)
 
 1. Set the `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` environment variables in the Netlify
    site settings.
 2. Build command: `npm run build`. Publish directory: `dist`.
-3. `netlify.toml` in this repo already configures the build command/publish dir, an SPA redirect
-   (all routes → `index.html`, since routing is hash-based this mostly matters for direct links
-   with a path), and security headers including a CSP whose `connect-src` allows
-   `https://*.supabase.co`.
+3. `netlify.toml` configures the build command/publish dir, an SPA redirect, and security headers
+   including a CSP whose `script-src` is `'self'` plus one pinned sha256 hash for Netlify's own
+   injected HUD script (never `'unsafe-inline'`).

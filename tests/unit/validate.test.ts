@@ -24,6 +24,15 @@ function baseDraft(overrides: Partial<UsageLogDraft> = {}): UsageLogDraft {
     limitPct: '25',
     workDate: '2026-06-14',
     note: '',
+    model: '',
+    effort: '',
+    harness: '',
+    harnessOther: '',
+    parallelSessions: '',
+    limitOutcome: '',
+    timeToLimitValue: '',
+    timeToLimitUnit: 'hours',
+    retriesMinutes: '',
     ...overrides,
   };
 }
@@ -179,6 +188,93 @@ describe('validateUsageLogDraft', () => {
     const result = validateUsageLogDraft(baseDraft({ limitWindow: 'daily' }), NOW);
     expect(result.valid).toBe(false);
     expect(result.errors.limitWindow).toBeTruthy();
+  });
+
+  it('accepts a draft with all optional detail fields empty', () => {
+    const result = validateUsageLogDraft(baseDraft(), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.value?.model).toBeNull();
+    expect(result.value?.effort).toBeNull();
+    expect(result.value?.harness).toBeNull();
+    expect(result.value?.parallel_sessions).toBeNull();
+    expect(result.value?.hit_limit).toBeNull();
+    expect(result.value?.time_to_limit_hours).toBeNull();
+    expect(result.value?.retries_minutes).toBeNull();
+  });
+
+  it('rejects a model name over 60 characters', () => {
+    const result = validateUsageLogDraft(baseDraft({ model: 'x'.repeat(61) }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.model).toBeTruthy();
+  });
+
+  it('accepts and passes through a valid model name', () => {
+    const result = validateUsageLogDraft(baseDraft({ model: 'Opus 5.5' }), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.value?.model).toBe('Opus 5.5');
+  });
+
+  it('rejects an invalid effort level', () => {
+    const result = validateUsageLogDraft(baseDraft({ effort: 'extreme' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.effort).toBeTruthy();
+  });
+
+  it('accepts a valid effort level', () => {
+    const result = validateUsageLogDraft(baseDraft({ effort: 'max' }), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.value?.effort).toBe('max');
+  });
+
+  it('rejects an invalid harness', () => {
+    const result = validateUsageLogDraft(baseDraft({ harness: 'not_a_tool' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.harness).toBeTruthy();
+  });
+
+  it('rejects parallel_sessions outside 1-20', () => {
+    expect(validateUsageLogDraft(baseDraft({ parallelSessions: '0' }), NOW).valid).toBe(false);
+    expect(validateUsageLogDraft(baseDraft({ parallelSessions: '21' }), NOW).valid).toBe(false);
+  });
+
+  it('accepts a valid parallel_sessions count', () => {
+    const result = validateUsageLogDraft(baseDraft({ parallelSessions: '3' }), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.value?.parallel_sessions).toBe(3);
+  });
+
+  it('requires a time-to-limit amount when limitOutcome is "hit"', () => {
+    const result = validateUsageLogDraft(baseDraft({ limitOutcome: 'hit', timeToLimitValue: '' }), NOW);
+    expect(result.valid).toBe(false);
+    expect(result.errors.timeToLimitValue).toBeTruthy();
+  });
+
+  it('normalizes a days-based time-to-limit to hours and sets hit_limit true', () => {
+    const result = validateUsageLogDraft(
+      baseDraft({ limitOutcome: 'hit', timeToLimitValue: '2', timeToLimitUnit: 'days' }),
+      NOW,
+    );
+    expect(result.valid).toBe(true);
+    expect(result.value?.hit_limit).toBe(true);
+    expect(result.value?.time_to_limit_hours).toBe(48);
+  });
+
+  it('sets hit_limit false and no time-to-limit when the user says they did not hit the limit', () => {
+    const result = validateUsageLogDraft(baseDraft({ limitOutcome: 'not_hit' }), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.value?.hit_limit).toBe(false);
+    expect(result.value?.time_to_limit_hours).toBeNull();
+  });
+
+  it('rejects retries_minutes outside 0-600', () => {
+    expect(validateUsageLogDraft(baseDraft({ retriesMinutes: '-1' }), NOW).valid).toBe(false);
+    expect(validateUsageLogDraft(baseDraft({ retriesMinutes: '601' }), NOW).valid).toBe(false);
+  });
+
+  it('accepts a valid retries_minutes value', () => {
+    const result = validateUsageLogDraft(baseDraft({ retriesMinutes: '15' }), NOW);
+    expect(result.valid).toBe(true);
+    expect(result.value?.retries_minutes).toBe(15);
   });
 });
 

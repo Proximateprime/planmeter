@@ -1,5 +1,6 @@
-import { LIMIT_WINDOWS, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
+import { EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
 import { insertUsageLog } from '../lib/api';
+import { addMySession } from '../lib/personal-log';
 import {
   isHoneypotTriggered,
   isLocalRateLimited,
@@ -46,6 +47,16 @@ function limitWindowOptionsHtml(): string {
   return LIMIT_WINDOWS.map((w) => `<option value="${w.id}">${w.label}</option>`).join('');
 }
 
+function effortOptionsHtml(): string {
+  return EFFORT_LEVELS.map((e) => `<option value="${e.id}">${e.label}</option>`).join('');
+}
+
+function harnessOptionsHtml(): string {
+  return `<option value="">Not sure / other</option>${HARNESSES.filter((h) => h.id !== 'other')
+    .map((h) => `<option value="${h.id}">${h.label}</option>`)
+    .join('')}<option value="other">Other</option>`;
+}
+
 function todayLocalDateString(): string {
   const now = new Date();
   const tzOffsetMs = now.getTimezoneOffset() * 60000;
@@ -59,11 +70,10 @@ export function renderForm(): HTMLElement {
 
   section.innerHTML = `
     <div class="card">
-      <h2>Log your usage</h2>
+      <h2>Log a session</h2>
       <p class="muted">
-        How to measure: open your plan's usage page, note where you're at, do a focused chunk of
-        AI-assisted work, then check again right after. Log the delta below &mdash; the
-        difference in work produced for the % of limit it consumed.
+        Check your plan's usage page, do one focused piece of work, then check again. Log the
+        difference.
       </p>
       <div id="form-status" role="status" aria-live="polite"></div>
       <form id="usage-form" novalidate>
@@ -83,7 +93,7 @@ export function renderForm(): HTMLElement {
           <div class="field" id="field-priceUsd">
             <label for="input-priceUsd">Price / month (USD)</label>
             <input type="number" id="input-priceUsd" name="priceUsd" min="0" max="2000" step="0.01" />
-            <p class="hint">Prefilled with the common list price &mdash; confirm against your own billing page.</p>
+            <p class="hint">List price when added. Check your billing page.</p>
             <p class="error" id="error-priceUsd" hidden></p>
           </div>
 
@@ -91,6 +101,43 @@ export function renderForm(): HTMLElement {
             <label for="input-taskType">Task type</label>
             <select id="input-taskType" name="taskType">${taskTypeOptionsHtml()}</select>
             <p class="error" id="error-taskType" hidden></p>
+          </div>
+        </div>
+
+        <h3>Model &amp; tool</h3>
+        <div class="inline-fields">
+          <div class="field" id="field-model">
+            <label for="input-model">Model (optional)</label>
+            <input type="text" id="input-model" name="model" maxlength="60" list="model-suggestions" placeholder="e.g. Opus 5.5" />
+            <datalist id="model-suggestions">
+              ${MODEL_SUGGESTIONS.map((m) => `<option value="${m}"></option>`).join('')}
+            </datalist>
+            <p class="error" id="error-model" hidden></p>
+          </div>
+          <div class="field" id="field-effort">
+            <label for="input-effort">Effort level (optional)</label>
+            <select id="input-effort" name="effort">
+              <option value="">Not logged</option>
+              ${effortOptionsHtml()}
+            </select>
+            <p class="error" id="error-effort" hidden></p>
+          </div>
+        </div>
+        <div class="inline-fields">
+          <div class="field" id="field-harness">
+            <label for="input-harness">Harness / tool (optional)</label>
+            <select id="input-harness" name="harness">${harnessOptionsHtml()}</select>
+            <p class="error" id="error-harness" hidden></p>
+          </div>
+          <div class="field" id="field-harnessOther" hidden>
+            <label for="input-harnessOther">Which tool?</label>
+            <input type="text" id="input-harnessOther" name="harnessOther" maxlength="60" />
+            <p class="error" id="error-harnessOther" hidden></p>
+          </div>
+          <div class="field" id="field-parallelSessions">
+            <label for="input-parallelSessions">Parallel sessions (optional)</label>
+            <input type="number" id="input-parallelSessions" name="parallelSessions" min="1" max="20" step="1" placeholder="1" />
+            <p class="error" id="error-parallelSessions" hidden></p>
           </div>
         </div>
 
@@ -118,6 +165,12 @@ export function renderForm(): HTMLElement {
             <p class="error" id="error-prs" hidden></p>
           </div>
         </div>
+        <div class="field" id="field-retriesMinutes">
+          <label for="input-retriesMinutes">Retry / fix-up minutes (optional)</label>
+          <p class="hint">Time spent on retries and reviewing output, not counted elsewhere.</p>
+          <input type="number" id="input-retriesMinutes" name="retriesMinutes" min="0" max="600" step="1" />
+          <p class="error" id="error-retriesMinutes" hidden></p>
+        </div>
 
         <h3>Usage limit</h3>
         <div class="inline-fields">
@@ -138,6 +191,29 @@ export function renderForm(): HTMLElement {
           </div>
         </div>
 
+        <div class="field" id="field-limitOutcome">
+          <label>How long did the limit last?</label>
+          <div class="radio-row">
+            <label><input type="radio" name="limitOutcome" value="hit" /> I hit the limit after&hellip;</label>
+            <label><input type="radio" name="limitOutcome" value="not_hit" /> I didn't hit the limit</label>
+          </div>
+          <p class="error" id="error-limitOutcome" hidden></p>
+        </div>
+        <div class="inline-fields" id="field-timeToLimit" hidden>
+          <div class="field" id="field-timeToLimitValue">
+            <label for="input-timeToLimitValue">Amount</label>
+            <input type="number" id="input-timeToLimitValue" name="timeToLimitValue" min="0" step="0.5" />
+            <p class="error" id="error-timeToLimitValue" hidden></p>
+          </div>
+          <div class="field" id="field-timeToLimitUnit">
+            <label for="input-timeToLimitUnit">Unit</label>
+            <select id="input-timeToLimitUnit" name="timeToLimitUnit">
+              <option value="hours">Hours</option>
+              <option value="days">Days</option>
+            </select>
+          </div>
+        </div>
+
         <div class="field" id="field-note">
           <label for="input-note">Note (optional)</label>
           <textarea id="input-note" name="note" maxlength="500"></textarea>
@@ -147,10 +223,10 @@ export function renderForm(): HTMLElement {
 
         <div class="field visually-hidden" aria-hidden="true">
           <label for="input-website">Website (leave blank)</label>
-          <input type="text" id="input-website" name="website" tabindex="-1" autocomplete="off" />
+          <input type="text" id="input-website" tabindex="-1" autocomplete="off" />
         </div>
 
-        <button type="submit" class="btn primary" id="submit-btn">Submit log</button>
+        <button type="submit" class="btn primary" id="submit-btn">Save session</button>
       </form>
     </div>
   `;
@@ -166,6 +242,10 @@ export function renderForm(): HTMLElement {
   const workDateInput = section.querySelector<HTMLInputElement>('#input-workDate')!;
   const honeypotInput = section.querySelector<HTMLInputElement>('#input-website')!;
   const submitBtn = section.querySelector<HTMLButtonElement>('#submit-btn')!;
+  const harnessSelect = section.querySelector<HTMLSelectElement>('#input-harness')!;
+  const harnessOtherField = section.querySelector<HTMLElement>('#field-harnessOther')!;
+  const limitOutcomeRadios = Array.from(section.querySelectorAll<HTMLInputElement>('input[name="limitOutcome"]'));
+  const timeToLimitField = section.querySelector<HTMLElement>('#field-timeToLimit')!;
 
   workDateInput.value = todayLocalDateString();
   workDateInput.max = todayLocalDateString();
@@ -184,6 +264,17 @@ export function renderForm(): HTMLElement {
   }
   planSelect.addEventListener('change', applyPlanDefaults);
   applyPlanDefaults();
+
+  harnessSelect.addEventListener('change', () => {
+    harnessOtherField.hidden = harnessSelect.value !== 'other';
+  });
+
+  for (const radio of limitOutcomeRadios) {
+    radio.addEventListener('change', () => {
+      timeToLimitField.hidden = radio.value !== 'hit' || !radio.checked;
+      if (radio.checked && radio.value === 'hit') timeToLimitField.hidden = false;
+    });
+  }
 
   noteInput.addEventListener('input', () => {
     noteCounter.textContent = `${noteInput.value.length} / ${MAX_NOTE_LENGTH}`;
@@ -220,6 +311,7 @@ export function renderForm(): HTMLElement {
   }
 
   function readDraft(): UsageLogDraft {
+    const checkedOutcome = limitOutcomeRadios.find((r) => r.checked);
     return {
       plan: planSelect.value,
       planOther: planOtherInput.value,
@@ -233,14 +325,23 @@ export function renderForm(): HTMLElement {
       limitPct: (section.querySelector<HTMLInputElement>('#input-limitPct')!).value,
       workDate: workDateInput.value,
       note: noteInput.value,
+      model: (section.querySelector<HTMLInputElement>('#input-model')!).value,
+      effort: (section.querySelector<HTMLSelectElement>('#input-effort')!).value,
+      harness: harnessSelect.value,
+      harnessOther: (section.querySelector<HTMLInputElement>('#input-harnessOther')!).value,
+      parallelSessions: (section.querySelector<HTMLInputElement>('#input-parallelSessions')!).value,
+      limitOutcome: (checkedOutcome?.value as 'hit' | 'not_hit' | undefined) ?? '',
+      timeToLimitValue: (section.querySelector<HTMLInputElement>('#input-timeToLimitValue')!).value,
+      timeToLimitUnit: (section.querySelector<HTMLSelectElement>('#input-timeToLimitUnit')!).value as 'hours' | 'days',
+      retriesMinutes: (section.querySelector<HTMLInputElement>('#input-retriesMinutes')!).value,
     };
   }
 
   function showSuccessState(): void {
     section.querySelector('.card')!.innerHTML = `
-      <h2>Logged — thank you</h2>
+      <h2>Saved</h2>
       <div class="status-banner success">
-        Your entry is in. It'll show up in the comparison view right away.
+        Your session is in. It'll show up in the comparison view right away.
       </div>
       <div class="cta-row" style="margin-top: 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
         <button class="btn primary" id="log-another-btn" type="button">Log another</button>
@@ -283,23 +384,24 @@ export function renderForm(): HTMLElement {
     }
 
     submitBtn.disabled = true;
-    setStatus('Submitting…', 'info');
+    setStatus('Saving…', 'info');
 
     insertUsageLog(result.value)
       .then((res) => {
         submitBtn.disabled = false;
         if (res.ok) {
           recordSubmissionTimestamp(submittedAt);
+          if (result.value) addMySession(res.id ?? `local-${submittedAt}`, result.value, submittedAt);
           showSuccessState();
         } else if (res.rateLimited) {
           setStatus(res.errorMessage ?? 'Rate limited.', 'info');
         } else {
-          setStatus(res.errorMessage ?? 'Something went wrong submitting your log. Please try again.', 'error');
+          setStatus(res.errorMessage ?? 'Something went wrong saving your session. Please try again.', 'error');
         }
       })
       .catch((err) => {
         submitBtn.disabled = false;
-        setStatus(err instanceof Error ? err.message : 'Something went wrong submitting your log.', 'error');
+        setStatus(err instanceof Error ? err.message : 'Something went wrong saving your session.', 'error');
       });
   });
 
