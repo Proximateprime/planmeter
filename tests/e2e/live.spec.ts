@@ -54,6 +54,8 @@ test.describe('live smoke test (real deployment, real Supabase, no mocking)', ()
     await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Leaderboard/ })).toBeVisible();
-    await expect(page.getByText('jarvis-live-smoke').first()).toBeVisible();
+    // The Note column is hidden by default since the column picker was added; assert the entry is counted instead.
+    await expect(page.getByRole('heading', { name: /Entries \([1-9]\d*\)/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Claude Pro/ }).first()).toBeVisible();
   });
 });
