@@ -12,6 +12,7 @@ import {
 } from '../lib/leaderboard';
 import { getMySessions, removeMySession, type MySession } from '../lib/personal-log';
 import { escapeHtml } from '../lib/safe-dom';
+import { friendlyLoadError } from '../lib/load-error';
 import { formatTimeToLimit } from '../lib/time-to-limit';
 import type { UsageLog } from './../lib/types';
 import {
@@ -508,7 +509,7 @@ export function renderCompare(): HTMLElement {
     wrap.className = 'card status-banner error';
     wrap.setAttribute('role', 'alert');
     wrap.innerHTML = `
-      <p>Couldn't load sessions: ${escapeHtml(message)}</p>
+      <p>${escapeHtml(friendlyLoadError(message))}</p>
       <button class="btn primary" id="retry-load-btn" type="button">Retry</button>
     `;
     wrap.querySelector('#retry-load-btn')!.addEventListener('click', () => startLoad());
@@ -860,7 +861,10 @@ export function renderCompare(): HTMLElement {
     }
 
     if (state.loadError && !state.showExample) {
+      // Don't also claim "no sessions logged yet": we don't know that.
       section.appendChild(renderErrorState(state.loadError));
+      section.appendChild(renderMySessionsCard());
+      return;
     }
 
     const filtered = filteredLogs();

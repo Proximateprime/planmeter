@@ -19,6 +19,8 @@ test('failing backend shows a human error with a Retry button', async ({ page })
   await page.goto('/');
   await expect(page.getByText(/Couldn't load sessions/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  // An error is not the same as "nobody has logged anything".
+  await expect(page.getByRole('heading', { name: /No sessions logged yet/ })).toHaveCount(0);
 });
 
 test('a backend that never responds falls back to a retry prompt within ~10s', async ({ page }) => {

@@ -7,6 +7,8 @@ import type { UsageLog } from '../lib/types';
 import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
 import { currentRouteQuery, replaceRouteQuery } from './router';
+import { escapeHtml } from '../lib/safe-dom';
+import { friendlyLoadError } from '../lib/load-error';
 
 interface VsLocalState {
   logs: UsageLog[] | null;
@@ -116,7 +118,7 @@ export function renderVs(): HTMLElement {
     if (state.loadError && !state.showExample) {
       const errorBox = document.createElement('div');
       errorBox.className = 'card status-banner error';
-      errorBox.innerHTML = `<p>Couldn't load sessions: ${state.loadError}</p><button class="btn primary" id="vs-retry" type="button">Retry</button>`;
+      errorBox.innerHTML = `<p>${escapeHtml(friendlyLoadError(state.loadError))}</p><button class="btn primary" id="vs-retry" type="button">Retry</button>`;
       section.appendChild(errorBox);
       errorBox.querySelector('#vs-retry')!.addEventListener('click', () => {
         fetchUsageLogs()
