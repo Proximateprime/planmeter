@@ -1,10 +1,14 @@
 import {
+  BUG_TYPE_IDS,
   EFFORT_LEVEL_IDS,
+  OUTCOME_IDS,
   HARNESS_IDS,
   LIMIT_WINDOW_IDS,
   PLAN_IDS,
   TASK_TYPE_IDS,
+  type BugType,
   type EffortLevel,
+  type Outcome,
   type Harness,
   type LimitWindow,
   type PlanId,
@@ -37,6 +41,10 @@ export interface UsageLogDraft {
   timeToLimitValue: string;
   timeToLimitUnit: TimeToLimitUnit;
   retriesMinutes: string;
+  /** Optional: done / partial / failed. */
+  outcome?: string;
+  /** Optional: kind of bug, for bugfix sessions. */
+  bugType?: string;
 }
 
 export type FieldErrors = Partial<Record<keyof UsageLogDraft, string>>;
@@ -216,6 +224,16 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     errors.retriesMinutes = 'Retry/fix-up minutes must be a whole number from 0 to 600.';
   }
 
+  // outcome + bug type (optional; from the agent skill or the form)
+  const outcomeTrimmed = (draft.outcome ?? '').trim();
+  if (outcomeTrimmed !== '' && !OUTCOME_IDS.includes(outcomeTrimmed as Outcome)) {
+    errors.outcome = 'Choose done, partial or failed.';
+  }
+  const bugTypeTrimmed = (draft.bugType ?? '').trim();
+  if (bugTypeTrimmed !== '' && !BUG_TYPE_IDS.includes(bugTypeTrimmed as BugType)) {
+    errors.bugType = 'Choose a listed bug type.';
+  }
+
   const valid = Object.keys(errors).length === 0;
   if (!valid) {
     return { valid, errors, value: null };
@@ -242,6 +260,9 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     hit_limit: hitLimit,
     time_to_limit_hours: timeToLimitHoursValue,
     retries_minutes: retriesMinutes ?? null,
+    // Only sent when set, so a plain form entry still saves before 0004 is applied.
+    ...(outcomeTrimmed !== '' ? { outcome: outcomeTrimmed as Outcome } : {}),
+    ...(bugTypeTrimmed !== '' ? { bug_type: bugTypeTrimmed as BugType } : {}),
   };
 
   return { valid: true, errors: {}, value };
