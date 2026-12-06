@@ -152,3 +152,8 @@ the banner), the log form, the head-to-head view, My sessions, and About, genera
 3. `netlify.toml` configures the build command/publish dir, an SPA redirect, and security headers
    including a CSP whose `script-src` is `'self'` plus one pinned sha256 hash for Netlify's own
    injected HUD script (never `'unsafe-inline'`).
+
+## License
+
+Copyright (c) 2026 Proximateprime. All rights reserved. This is proprietary software: you may
+not use, copy, modify or distribute it without written permission. See [LICENSE](LICENSE).
