@@ -37,7 +37,7 @@ export function renderVs(): HTMLElement {
     loadError: null,
     showExample: false,
     a: parsed.a ?? 'claude_max_20x',
-    b: parsed.b ?? 'devin',
+    b: parsed.b ?? 'chatgpt_pro',
     measure: 'files_changed',
     basis: 'perDollar',
   };

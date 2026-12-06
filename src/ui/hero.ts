@@ -26,7 +26,7 @@ export function renderHero(): HTMLElement {
       <h1>How much work does your AI plan actually get you?</h1>
       <p>
         People log real sessions: the plan, the model, what got done, and how much of the limit it
-        used. You compare plans by results, not by the pricing page &mdash; Devin vs Claude Max 20x,
+        used. You compare plans by results, not by the pricing page &mdash; Claude Max 20x vs ChatGPT Pro,
         Cursor Ultra vs Claude Max 5x, whatever you're actually deciding between.
       </p>
       <div class="cta-row">
