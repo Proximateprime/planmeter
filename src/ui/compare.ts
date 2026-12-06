@@ -260,7 +260,7 @@ export function renderCompare(): HTMLElement {
 
   function renderFiltersPanel(): HTMLElement {
     const wrap = document.createElement('div');
-    wrap.className = 'card';
+    wrap.className = 'card filters-card';
 
     const header = document.createElement('div');
     header.innerHTML = `<h2>Filters &amp; ranking</h2>`;
@@ -271,7 +271,7 @@ export function renderCompare(): HTMLElement {
 
     // Plans chips
     const plansField = document.createElement('div');
-    plansField.className = 'field';
+    plansField.className = 'field field-wide';
     plansField.innerHTML = `<label>Plans</label>`;
     const plansChips = renderChipGroup(
       'plans',
@@ -288,7 +288,7 @@ export function renderCompare(): HTMLElement {
 
     // Task type chips
     const taskField = document.createElement('div');
-    taskField.className = 'field';
+    taskField.className = 'field field-wide';
     taskField.innerHTML = `<label>Task type</label>`;
     const taskChips = renderChipGroup(
       'tasks',
@@ -307,7 +307,7 @@ export function renderCompare(): HTMLElement {
     const models = distinctModels();
     if (models.length > 0) {
       const modelField = document.createElement('div');
-      modelField.className = 'field';
+      modelField.className = 'field field-wide';
       modelField.innerHTML = `<label>Model</label>`;
       const modelChips = renderChipGroup(
         'models',
@@ -382,7 +382,7 @@ export function renderCompare(): HTMLElement {
 
     // Toggles
     const togglesField = document.createElement('div');
-    togglesField.className = 'field';
+    togglesField.className = 'field field-wide';
     togglesField.innerHTML = `
       <div class="checkbox-row">
         <input type="checkbox" id="filter-excludeoutliers" ${state.excludeOutliers ? 'checked' : ''} />
@@ -401,7 +401,7 @@ export function renderCompare(): HTMLElement {
 
     // Column picker
     const columnsField = document.createElement('div');
-    columnsField.className = 'field';
+    columnsField.className = 'field field-wide';
     columnsField.innerHTML = `<label>Columns to show</label>`;
     const columnsGroup = document.createElement('div');
     columnsGroup.className = 'chip-group';
@@ -415,6 +415,9 @@ export function renderCompare(): HTMLElement {
     }
     columnsField.appendChild(columnsGroup);
     panel.appendChild(columnsField);
+
+    // The ranking controls decide what the whole page shows, so they come first.
+    panel.prepend(measureField, basisField, dateField, customDateField);
 
     wrap.appendChild(panel);
 
@@ -844,6 +847,8 @@ export function renderCompare(): HTMLElement {
   }
 
   function render(): void {
+    // The whole section is rebuilt on every change; keep the filter column's own scroll position.
+    const filtersScroll = section.querySelector<HTMLElement>('.filters-card')?.scrollTop ?? 0;
     section.innerHTML = '';
 
     if (state.showExample) {
@@ -853,31 +858,40 @@ export function renderCompare(): HTMLElement {
       section.appendChild(banner);
     }
 
-    section.appendChild(renderFiltersPanel());
+    // Filters sit in a side column on wide screens so the results are visible straight away.
+    const layout = document.createElement('div');
+    layout.className = 'compare-layout';
+    const results = document.createElement('div');
+    results.className = 'compare-results';
+    layout.appendChild(renderFiltersPanel());
+    layout.appendChild(results);
+    section.appendChild(layout);
+    const filtersCard = layout.querySelector<HTMLElement>('.filters-card');
+    if (filtersCard) filtersCard.scrollTop = filtersScroll;
 
     if (state.logs === null && !state.showExample) {
-      section.appendChild(renderLoadingState());
+      results.appendChild(renderLoadingState());
       return;
     }
 
     if (state.loadError && !state.showExample) {
       // Don't also claim "no sessions logged yet": we don't know that.
-      section.appendChild(renderErrorState(state.loadError));
-      section.appendChild(renderMySessionsCard());
+      results.appendChild(renderErrorState(state.loadError));
+      results.appendChild(renderMySessionsCard());
       return;
     }
 
     const filtered = filteredLogs();
 
     if (filtered.length === 0) {
-      section.appendChild(renderEmptyState());
-      section.appendChild(renderMySessionsCard());
+      results.appendChild(renderEmptyState());
+      results.appendChild(renderMySessionsCard());
       return;
     }
 
-    section.appendChild(renderLeaderboardCard(filtered));
-    section.appendChild(renderEntriesCard(filtered));
-    section.appendChild(renderMySessionsCard());
+    results.appendChild(renderLeaderboardCard(filtered));
+    results.appendChild(renderEntriesCard(filtered));
+    results.appendChild(renderMySessionsCard());
   }
 
   render();

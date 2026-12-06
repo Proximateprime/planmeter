@@ -608,3 +608,114 @@ code {
     align-items: stretch;
   }
 }
+
+/* ---------------------------------------------------------------- polish pass (Dec 2026)
+   The compare page used to open on a tall wall of filters, with the results far below.
+   Now the ranking controls come first, the chip rows stay on one line each on phones
+   (swipe sideways), and on wide screens the filters become a side column that stays in
+   view next to the results. */
+
+.compare-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.25rem;
+  align-items: start;
+}
+
+.compare-results {
+  min-width: 0;
+}
+
+.filters-card h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.9rem;
+}
+
+.filters-panel {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.filters-panel > .field {
+  min-width: 0;
+}
+
+.filters-panel > .field-wide,
+.filters-panel > #custom-date-fields {
+  grid-column: 1 / -1;
+}
+
+.filters-card input[type='checkbox'] {
+  accent-color: var(--brand);
+}
+
+.filters-card .chip {
+  background: var(--surface);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.filters-card .chip:hover {
+  border-color: var(--brand);
+}
+
+/* Limit-window checkboxes read as one row instead of a tall list. */
+.filters-panel .field:has(.filter-window) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1rem;
+}
+
+.filters-panel .field:has(.filter-window) > label {
+  flex-basis: 100%;
+}
+
+@media (max-width: 959px) {
+  .filters-card .chip-group {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filters-card .chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 960px) {
+  .compare-layout {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+
+  .filters-card {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .filters-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters-panel > .field-wide,
+  .filters-panel > #custom-date-fields {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --max-width: 1180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filters-card .chip {
+    transition: none;
+  }
+}
