@@ -408,6 +408,19 @@ textarea {
   margin: 0;
 }
 
+/* Chips are <label>s inside .field, whose `.field label` rule (display: block,
+   bold, bottom margin) otherwise wins and stacks the checkbox on its text. */
+.field label.chip {
+  display: inline-flex;
+  margin-bottom: 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.field label.chip:has(input:checked) {
+  font-weight: 600;
+}
+
 .chip:has(input:checked) {
   background: var(--brand-tint);
   border-color: var(--brand);
