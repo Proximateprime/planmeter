@@ -1,12 +1,16 @@
 import {
+  BUG_TYPE_IDS,
   EFFORT_LEVEL_IDS,
+  OUTCOME_IDS,
   HARNESS_IDS,
   LIMIT_WINDOW_IDS,
   MODEL_SUGGESTIONS,
   PLAN_BY_ID,
   PLAN_IDS,
   TASK_TYPE_IDS,
+  type BugType,
   type EffortLevel,
+  type Outcome,
   type Harness,
   type LimitWindow,
   type PlanId,
@@ -35,6 +39,8 @@ const EXAMPLE_PLANS: PlanId[] = PLAN_IDS.filter((p) => p !== 'other');
  */
 export function generateExampleData(count = 40, seed = 42): UsageLog[] {
   const rand = mulberry32(seed);
+  // Separate stream for the outcome/bug fields so the original fields stay the same.
+  const rand2 = mulberry32(seed + 1);
   const pick = <T,>(arr: T[]): T => arr[Math.floor(rand() * arr.length)];
   const rows: UsageLog[] = [];
 
@@ -81,6 +87,8 @@ export function generateExampleData(count = 40, seed = 42): UsageLog[] {
       hit_limit: hitLimit,
       time_to_limit_hours: hitLimit ? Math.round((1 + rand() * 120) * 10) / 10 : null,
       retries_minutes: rand() < 0.4 ? Math.round(rand() * 60) : null,
+      outcome: rand2() < 0.8 ? (OUTCOME_IDS[Math.floor(rand2() * OUTCOME_IDS.length)] as Outcome) : null,
+      bug_type: taskType === 'bugfix' ? (BUG_TYPE_IDS[Math.floor(rand2() * BUG_TYPE_IDS.length)] as BugType) : null,
     });
   }
 

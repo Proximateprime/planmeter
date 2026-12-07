@@ -13,6 +13,9 @@ import { renderHero } from './ui/hero';
 import { renderPrivacy } from './ui/privacy';
 import { currentRoute, onRouteChange, routeHref, type Route } from './ui/router';
 import { renderVs } from './ui/vs';
+import { renderSkill } from './ui/skill';
+import { renderProfiles } from './ui/profiles';
+import { renderLimits } from './ui/limits';
 
 const appRoot = document.getElementById('app')!;
 
@@ -33,6 +36,9 @@ const ROUTE_TITLES: Record<Route, string> = {
   about: 'How it works · PlanMeter',
   vs: 'Head to head · PlanMeter',
   privacy: 'Privacy · PlanMeter',
+  skill: 'Agent skill · PlanMeter',
+  profiles: 'Which model for which task · PlanMeter',
+  limits: 'Limit changes · PlanMeter',
 };
 
 function renderConfigError(message: string): void {
@@ -57,6 +63,9 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
       <nav class="main-nav" aria-label="Main">
         <a href="${routeHref('compare')}" data-route="compare">Compare</a>
         <a href="${routeHref('vs')}" data-route="vs">Head to head</a>
+        <a href="${routeHref('profiles')}" data-route="profiles">Best model per task</a>
+        <a href="${routeHref('limits')}" data-route="limits">Limit changes</a>
+        <a href="${routeHref('skill')}" data-route="skill">Agent skill</a>
         <a href="${routeHref('log')}" data-route="log">Log a session</a>
         <a href="${routeHref('about')}" data-route="about">How it works</a>
       </nav>
@@ -98,6 +107,12 @@ function renderRoute(main: HTMLElement, route: Route): void {
     main.appendChild(renderForm());
   } else if (route === 'vs') {
     main.appendChild(renderVs());
+  } else if (route === 'skill') {
+    main.appendChild(renderSkill());
+  } else if (route === 'profiles') {
+    main.appendChild(renderProfiles());
+  } else if (route === 'limits') {
+    main.appendChild(renderLimits());
   } else if (route === 'privacy') {
     main.appendChild(renderPrivacy());
   } else {

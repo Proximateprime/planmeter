@@ -25,12 +25,14 @@ export function renderHero(): HTMLElement {
     <div class="hero-copy">
       <h1>How much work does your AI plan actually get you?</h1>
       <p>
-        People log real sessions: the plan, the model, what got done, and how much of the limit it
-        used. You compare plans by results, not by the pricing page &mdash; Claude Max 20x vs ChatGPT Pro,
-        Cursor Ultra vs Claude Max 5x, whatever you're actually deciding between.
+        Hand the PlanMeter skill to your agent (Claude, a Grok bot, Codex, anything). After a session
+        it measures its own work and prints a short report. Paste it here, and the dashboard does
+        the rest: plan comparisons, the best model for each kind of task, and whether a plan's
+        limits have quietly changed.
       </p>
       <div class="cta-row">
-        <a class="btn primary" href="${routeHref('log')}">Log a session</a>
+        <a class="btn primary" href="${routeHref('skill')}">Get the agent skill</a>
+        <a class="btn" href="${routeHref('log')}">Paste a report</a>
         <a class="btn" href="${routeHref('about')}">How the numbers work</a>
       </div>
     </div>

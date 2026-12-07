@@ -8,6 +8,25 @@ guessing from pricing pages.
 No accounts. No fake data in the database — the compare view only shows real submissions, with an
 opt-in, clearly-labeled "example data" preview for layout purposes. Free while in early access.
 
+## Agent skill (the fast way to log)
+
+`skills/planmeter/SKILL.md` is a skill/prompt for any AI agent (Claude, a Grok bot, Codex,
+Cursor, a plain chat). After a session the agent measures its own work from git, fills in the
+plan and price, asks one short question, and prints a fixed `PLANMETER v1` report. Paste it on
+**Log a session**: the paste box checks it and fills the form, and you press Save. The skill is
+shown with Copy and Download buttons at `/#/skill`. See `skills/README.md`.
+
+The dashboard then does the rest:
+
+- **Best model per task** (`/#/profiles`): from sessions that report an outcome, which model gets
+  each task type (and each kind of bug) done, ties broken by limit cost. Downloadable as a
+  `planmeter.profiles.v1` JSON file for a model picker such as T3 Code or a Grok bot.
+- **Limit changes** (`/#/limits`): per plan, work per 1% of a month's limit over the last 14
+  days vs the 60 days before. A drop of 25% or more reads as "tighter".
+
+**Database:** run `supabase/migrations/0004_outcome_bug_type.sql` before deploying this build.
+It adds the optional `outcome` and `bug_type` columns. Entries without them still save either way.
+
 ## How it works
 
 1. **Log a session** (`/#/log`): plan, price, model, effort level, harness/tool, what got done

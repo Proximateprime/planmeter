@@ -870,4 +870,80 @@ code {
 
 .card {
   border-radius: 14px;
+
+/* Agent skill page, paste box, checks, profiles and limits */
+.skill-steps {
+  padding-left: 1.25rem;
+  line-height: 1.6;
+}
+
+.skill-text,
+.paste-box textarea {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.82rem;
+}
+
+.skill-text {
+  white-space: pre-wrap;
+  max-height: 32rem;
+  overflow: auto;
+  background: var(--brand-tint);
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 0;
+}
+
+.paste-box textarea {
+  width: 100%;
+  min-height: 11rem;
+}
+
+.check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.check-list li {
+  padding: 0.3rem 0 0.3rem 1.6rem;
+  position: relative;
+}
+
+.check-list li::before {
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+}
+
+.check-list li.pass::before {
+  content: '\2713';
+  color: var(--brand);
+}
+
+.check-list li.warn::before {
+  content: '!';
+  color: var(--accent-warn);
+}
+
+.check-list li.fail::before {
+  content: '\2715';
+  color: var(--danger);
+}
+
+details.manual-form > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.verdict {
+  font-weight: 600;
+}
+
+.verdict.tighter {
+  color: var(--danger);
+}
+
+.verdict.looser {
+  color: var(--brand);
 }

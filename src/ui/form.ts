@@ -1,4 +1,6 @@
-import { EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
+import { BUG_TYPES, EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, OUTCOMES, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
+import { checkAgentEntry, parseAgentEntry, type EntryCheck } from '../lib/agent-entry';
+import { escapeHtml } from '../lib/safe-dom';
 import { insertUsageLog } from '../lib/api';
 import { addMySession } from '../lib/personal-log';
 import {
@@ -69,8 +71,23 @@ export function renderForm(): HTMLElement {
   section.className = 'container';
 
   section.innerHTML = `
-    <div class="card">
+    <div class="card paste-box">
       <h2>Log a session</h2>
+      <p class="muted">
+        Paste the report your agent printed with the
+        <a href="${routeHref('skill')}">PlanMeter skill</a>. It starts with
+        <code>PLANMETER v1</code>. The form below fills itself in, and the checks show anything to look at
+        before you save.
+      </p>
+      <label for="agent-paste" class="visually-hidden">Agent report</label>
+      <textarea id="agent-paste" spellcheck="false" placeholder="PLANMETER v1&#10;plan: claude_max_20x&#10;price_usd: 200&#10;..."></textarea>
+      <div class="cta-row">
+        <button type="button" class="btn primary" id="agent-paste-btn">Check and fill in</button>
+      </div>
+      <ul class="check-list" id="agent-checks" aria-live="polite"></ul>
+    </div>
+    <div class="card">
+      <h2>Or fill it in by hand</h2>
       <p class="muted">
         Check your plan's usage page, do one focused piece of work, then check again. Log the
         difference.
@@ -101,6 +118,25 @@ export function renderForm(): HTMLElement {
             <label for="input-taskType">Task type</label>
             <select id="input-taskType" name="taskType">${taskTypeOptionsHtml()}</select>
             <p class="error" id="error-taskType" hidden></p>
+          </div>
+        </div>
+
+        <div class="inline-fields">
+          <div class="field" id="field-outcome">
+            <label for="input-outcome">Did it get done? (optional)</label>
+            <select id="input-outcome" name="outcome">
+              <option value="">Not logged</option>
+              ${OUTCOMES.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}
+            </select>
+            <p class="error" id="error-outcome" hidden></p>
+          </div>
+          <div class="field" id="field-bugType" hidden>
+            <label for="input-bugType">Kind of bug (optional)</label>
+            <select id="input-bugType" name="bugType">
+              <option value="">Not logged</option>
+              ${BUG_TYPES.map((b) => `<option value="${b.id}">${b.label}</option>`).join('')}
+            </select>
+            <p class="error" id="error-bugType" hidden></p>
           </div>
         </div>
 
@@ -269,6 +305,66 @@ export function renderForm(): HTMLElement {
     harnessOtherField.hidden = harnessSelect.value !== 'other';
   });
 
+  const taskTypeSelect = section.querySelector<HTMLSelectElement>('#input-taskType')!;
+  const bugTypeField = section.querySelector<HTMLElement>('#field-bugType')!;
+  const syncBugType = () => {
+    bugTypeField.hidden = taskTypeSelect.value !== 'bugfix';
+  };
+  taskTypeSelect.addEventListener('change', syncBugType);
+  syncBugType();
+
+  // Agent report: parse, fill the form, and show the checks.
+  const pasteInput = section.querySelector<HTMLTextAreaElement>('#agent-paste')!;
+  const checksList = section.querySelector<HTMLElement>('#agent-checks')!;
+  function showChecks(checks: EntryCheck[]): void {
+    checksList.innerHTML = checks
+      .map((c) => `<li class="${c.level}"><span class="visually-hidden">${c.level}: </span>${escapeHtml(c.message)}</li>`)
+      .join('');
+  }
+  function setValue(selector: string, value: string): void {
+    const input = section.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector);
+    if (input) input.value = value;
+  }
+  section.querySelector('#agent-paste-btn')!.addEventListener('click', () => {
+    const parsed = parseAgentEntry(pasteInput.value, todayLocalDateString());
+    showChecks(checkAgentEntry(parsed, new Date()));
+    if (!parsed.found) return;
+    const d = parsed.draft;
+    if (d.plan) planSelect.value = d.plan;
+    planOtherInput.value = d.planOther;
+    applyPlanDefaults();
+    if (d.priceUsd !== '') {
+      priceInput.value = d.priceUsd;
+      priceTouchedByUser = true;
+    }
+    if (d.taskType) taskTypeSelect.value = d.taskType;
+    syncBugType();
+    setValue('#input-outcome', d.outcome ?? '');
+    setValue('#input-bugType', d.bugType ?? '');
+    setValue('#input-model', d.model);
+    setValue('#input-effort', d.effort);
+    harnessSelect.value = d.harness;
+    harnessOtherField.hidden = harnessSelect.value !== 'other';
+    setValue('#input-harnessOther', d.harnessOther);
+    setValue('#input-parallelSessions', d.parallelSessions);
+    setValue('#input-filesChanged', d.filesChanged);
+    setValue('#input-linesChanged', d.linesChanged);
+    setValue('#input-agentHours', d.agentHours);
+    setValue('#input-prs', d.prs);
+    setValue('#input-retriesMinutes', d.retriesMinutes);
+    setValue('#input-limitPct', d.limitPct);
+    if (d.limitWindow) setValue('#input-limitWindow', d.limitWindow);
+    if (d.workDate) workDateInput.value = d.workDate;
+    for (const radio of limitOutcomeRadios) radio.checked = radio.value === d.limitOutcome;
+    timeToLimitField.hidden = d.limitOutcome !== 'hit';
+    setValue('#input-timeToLimitValue', d.timeToLimitValue);
+    setValue('#input-timeToLimitUnit', 'hours');
+    noteInput.value = d.note.slice(0, MAX_NOTE_LENGTH);
+    noteCounter.textContent = `${noteInput.value.length} / ${MAX_NOTE_LENGTH}`;
+    setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
   for (const radio of limitOutcomeRadios) {
     radio.addEventListener('change', () => {
       timeToLimitField.hidden = radio.value !== 'hit' || !radio.checked;
@@ -334,10 +430,13 @@ export function renderForm(): HTMLElement {
       timeToLimitValue: (section.querySelector<HTMLInputElement>('#input-timeToLimitValue')!).value,
       timeToLimitUnit: (section.querySelector<HTMLSelectElement>('#input-timeToLimitUnit')!).value as 'hours' | 'days',
       retriesMinutes: (section.querySelector<HTMLInputElement>('#input-retriesMinutes')!).value,
+      outcome: (section.querySelector<HTMLSelectElement>('#input-outcome')!).value,
+      bugType: taskTypeSelect.value === 'bugfix' ? (section.querySelector<HTMLSelectElement>('#input-bugType')!).value : '',
     };
   }
 
   function showSuccessState(): void {
+    section.innerHTML = `<div class="card"></div>`;
     section.querySelector('.card')!.innerHTML = `
       <h2>Saved</h2>
       <div class="status-banner success">

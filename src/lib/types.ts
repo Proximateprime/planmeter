@@ -1,4 +1,4 @@
-import type { EffortLevel, Harness, LimitWindow, PlanId, TaskType } from '../config/plans';
+import type { BugType, EffortLevel, Harness, LimitWindow, Outcome, PlanId, TaskType } from '../config/plans';
 
 /** Row shape as stored in / read from public.usage_logs. */
 export interface UsageLog {
@@ -25,6 +25,9 @@ export interface UsageLog {
   hit_limit: boolean | null;
   time_to_limit_hours: number | null;
   retries_minutes: number | null;
+  // Added in 0004_outcome_bug_type.sql — optional; older rows read as null/undefined.
+  outcome?: Outcome | null;
+  bug_type?: BugType | null;
 }
 
 /** Fields the anon role is allowed to insert. */
