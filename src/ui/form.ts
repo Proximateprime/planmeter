@@ -345,7 +345,7 @@ export function renderForm(): HTMLElement {
     const input = section.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector);
     if (input) input.value = value;
   }
-  section.querySelector('#agent-paste-btn')!.addEventListener('click', () => {
+  function fillFromReport(): void {
     const parsed = parseAgentEntry(pasteInput.value, todayLocalDateString());
     showChecks(checkAgentEntry(parsed, new Date()));
     if (!parsed.found) return;
@@ -405,6 +405,13 @@ export function renderForm(): HTMLElement {
       setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
     }
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  section.querySelector('#agent-paste-btn')!.addEventListener('click', fillFromReport);
+  // Pasting a report fills the form straight away; the button stays for typed or edited text.
+  pasteInput.addEventListener('paste', () => {
+    setTimeout(() => {
+      if (parseAgentEntry(pasteInput.value, todayLocalDateString()).found) fillFromReport();
+    }, 0);
   });
 
   for (const radio of limitOutcomeRadios) {
