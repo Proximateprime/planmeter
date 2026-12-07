@@ -54,7 +54,13 @@ export function renderLimits(): HTMLElement {
 
   function renderNow(): void {
     section.innerHTML = '';
-    if (showExample) section.appendChild(exampleBanner());
+    if (showExample)
+      section.appendChild(
+        exampleBanner(() => {
+          showExample = false;
+          render();
+        }),
+      );
 
     const intro = document.createElement('div');
     intro.className = 'card';

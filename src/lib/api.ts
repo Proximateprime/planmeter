@@ -59,6 +59,12 @@ export function friendlySaveError(raw: string): string {
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
     return "Couldn't reach PlanMeter's database. Check your connection and press Save again.";
   }
+  if (/time_to_limit_within_window/i.test(msg)) {
+    return 'The time until the limit ran out is longer than the limit window itself. Check the time, or pick the right window.';
+  }
+  if (/time_to_limit_needs_hit/i.test(msg)) {
+    return 'A time until the limit ran out only fits a session that hit the limit. Pick "I hit the limit after…" or clear the time.';
+  }
   if (/violates check constraint/i.test(msg)) {
     return 'One of the numbers is outside what PlanMeter accepts. Check the ranges under each field and try again.';
   }
