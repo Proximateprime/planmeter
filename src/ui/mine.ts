@@ -77,7 +77,6 @@ export function renderMine(): HTMLElement {
 
   function render(): void {
     rebuildKeepingFocus(section, renderNow);
-    section.appendChild(live);
     if (notice !== lastAnnounced) {
       lastAnnounced = notice;
       live.textContent = '';
@@ -87,7 +86,9 @@ export function renderMine(): HTMLElement {
   }
 
   function renderNow(): void {
-    section.innerHTML = '';
+    // Clear everything but the live region, which has to stay in the page between notices.
+    for (const child of Array.from(section.children)) if (child !== live) child.remove();
+    if (live.parentElement !== section) section.appendChild(live);
     const list = sessions();
 
     if (showExample) {

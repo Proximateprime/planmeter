@@ -73,7 +73,13 @@ export function exampleBanner(onHide: () => void): HTMLElement {
   hide.type = 'button';
   hide.className = 'btn btn-small example-hide';
   hide.textContent = 'Hide example data';
-  hide.addEventListener('click', onHide);
+  hide.addEventListener('click', () => {
+    const page = banner.parentElement;
+    onHide();
+    // The banner (and this button) just went away. Put focus on the way to bring the
+    // example back, so keyboard and screen reader users aren't dropped at the top.
+    if (page) focusFirstVisible(page, ['#try-example-btn', 'input[type="checkbox"][id$="example"]', '#filters-toggle', 'h1']);
+  });
   banner.append(text, hide);
   return banner;
 }
@@ -109,4 +115,15 @@ export function noSessionsCard(whatItShows: string, onExample: () => void): HTML
   `;
   card.querySelector('button')!.addEventListener('click', onExample);
   return card;
+}
+
+/** Focuses the first of these that can actually take focus (shown, not folded away). */
+function focusFirstVisible(root: HTMLElement, selectors: string[]): void {
+  for (const sel of selectors) {
+    const el = root.querySelector<HTMLElement>(sel);
+    if (!el || el.closest('[hidden]')) continue;
+    if (sel === 'h1' && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus();
+    if (document.activeElement === el) return;
+  }
 }
