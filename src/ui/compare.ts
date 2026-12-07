@@ -15,7 +15,7 @@ import {
 import { getMySessions, type MySession } from '../lib/personal-log';
 import { escapeHtml } from '../lib/safe-dom';
 import { friendlyLoadError } from '../lib/load-error';
-import { formatTimeToLimit } from '../lib/time-to-limit';
+import { formatHoursMinutes, formatLimitPct, formatTimeToLimit } from '../lib/time-to-limit';
 import type { UsageLog } from './../lib/types';
 import {
   ALL_COLUMN_IDS,
@@ -28,7 +28,7 @@ import { renderBarChart } from './chart';
 import { renderChipGroup } from './chips';
 import { currentRouteQuery, replaceRouteQuery, routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
-import { todayLocalDateString } from '../lib/local-date';
+import { formatShortDate, todayLocalDateString } from '../lib/local-date';
 import { modelKey } from '../lib/model-key';
 
 const PAGE_SIZE = 25;
@@ -576,7 +576,7 @@ export function renderCompare(): HTMLElement {
     const withData = stats.filter((s) => s.median !== null);
 
     const title = document.createElement('h2');
-    title.textContent = `Leaderboard — median ${metricLabel(state.measure, state.basis)}`;
+    title.textContent = `Leaderboard: median ${metricLabel(state.measure, state.basis).replace(/^\S/, (c) => c.toLowerCase())}`;
     wrap.appendChild(title);
 
     if (state.basis === 'perDollar') {
@@ -629,7 +629,7 @@ export function renderCompare(): HTMLElement {
       .join('');
     tableScroll.innerHTML = `
       <table>
-        <thead><tr><th>Plan</th><th>n</th><th>Median</th><th>IQR (p25–p75)</th></tr></thead>
+        <thead><tr><th>Plan</th><th>Sessions</th><th>Median</th><th><abbr title="The middle half of sessions falls in this range (25th to 75th percentile)">Typical range</abbr></th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
     `;
@@ -771,7 +771,7 @@ export function renderCompare(): HTMLElement {
         const td = document.createElement('td');
         switch (col) {
           case 'date':
-            td.textContent = log.work_date;
+            td.textContent = formatShortDate(log.work_date);
             break;
           case 'plan':
             td.textContent = log.plan === 'other' && log.plan_other ? `Other: ${log.plan_other}` : planLabel(log.plan);
@@ -789,13 +789,13 @@ export function renderCompare(): HTMLElement {
             td.textContent = log.lines_changed === null ? '—' : String(log.lines_changed);
             break;
           case 'hours':
-            td.textContent = log.agent_hours === null ? '—' : String(log.agent_hours);
+            td.textContent = formatHoursMinutes(log.agent_hours === null ? null : Number(log.agent_hours));
             break;
           case 'prs':
             td.textContent = log.prs === null ? '—' : String(log.prs);
             break;
           case 'limitPct':
-            td.textContent = `${log.limit_pct}%`;
+            td.textContent = formatLimitPct(log.limit_pct);
             break;
           case 'window':
             td.textContent = LIMIT_WINDOWS.find((w) => w.id === log.limit_window)?.label ?? log.limit_window;
@@ -883,9 +883,9 @@ export function renderCompare(): HTMLElement {
       .slice(0, 3)
       .map(
         (s) =>
-          `<li>${escapeHtml(s.entry.work_date)} · ${escapeHtml(planLabel(s.entry.plan))} · ${escapeHtml(
+          `<li>${escapeHtml(formatShortDate(s.entry.work_date))} · ${escapeHtml(planLabel(s.entry.plan))} · ${escapeHtml(
             TASK_TYPES.find((t) => t.id === s.entry.task_type)?.label ?? s.entry.task_type,
-          )} · ${Number(s.entry.limit_pct)}%</li>`,
+          )} · ${formatLimitPct(s.entry.limit_pct)}</li>`,
       )
       .join('');
     const body = document.createElement('div');

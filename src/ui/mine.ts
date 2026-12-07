@@ -14,14 +14,14 @@ import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows'
 import { escapeHtml } from '../lib/safe-dom';
 import { routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
-import { todayLocalDateString } from '../lib/local-date';
+import { todayLocalDateString, formatShortDate } from '../lib/local-date';
 
 const TASK_LABELS: Record<string, string> = Object.fromEntries(TASK_TYPES.map((t) => [t.id, t.label]));
 const windowLabel = (id: string) => (LIMIT_WINDOWS.find((w) => w.id === id)?.label ?? id).toLowerCase();
 
 function pctText(v: number | null): string {
   if (v === null) return '—';
-  return `${v.toLocaleString(undefined, { maximumFractionDigits: v >= 10 ? 0 : 1 })}%`;
+  return `${v.toLocaleString(undefined, { maximumFractionDigits: v >= 10 ? 0 : v >= 1 ? 1 : 2 })}%`;
 }
 
 function fitText(g: UsageGroup): string {
@@ -240,12 +240,12 @@ export function renderMine(): HTMLElement {
       .slice(0, 100)
       .map(
         (s) => `<tr>
-          <td>${escapeHtml(s.entry.work_date)}</td>
+          <td>${escapeHtml(formatShortDate(s.entry.work_date))}</td>
           <td>${escapeHtml(s.entry.plan === 'other' && s.entry.plan_other ? s.entry.plan_other : planLabel(s.entry.plan))}</td>
           <td>${escapeHtml(TASK_LABELS[s.entry.task_type] ?? s.entry.task_type)}</td>
           <td>${escapeHtml(s.entry.model ?? '')}</td>
           <td class="num">${pctText(Number(s.entry.limit_pct))} <span class="muted">${escapeHtml(windowLabel(s.entry.limit_window))}</span></td>
-          <td>${showExample ? '' : `<button class="btn btn-small" data-remove-id="${escapeHtml(s.id)}" type="button" aria-label="Remove the ${escapeHtml(TASK_LABELS[s.entry.task_type] ?? s.entry.task_type)} session from ${escapeHtml(s.entry.work_date)}">Remove</button>`}</td>
+          <td>${showExample ? '' : `<button class="btn btn-small" data-remove-id="${escapeHtml(s.id)}" type="button" aria-label="Remove the ${escapeHtml(TASK_LABELS[s.entry.task_type] ?? s.entry.task_type)} session from ${escapeHtml(formatShortDate(s.entry.work_date))}">Remove</button>`}</td>
         </tr>`,
       )
       .join('');
