@@ -382,7 +382,7 @@ export function renderForm(): HTMLElement {
     planSelect.value = d.plan;
     planOtherInput.value = d.planOther;
     applyPlanDefaults();
-    if (d.priceUsd !== '') {
+    if (d.priceUsd !== '' && parsed.keys.includes('price_usd')) {
       priceInput.value = d.priceUsd;
       priceTouchedByUser = true;
     } else {
