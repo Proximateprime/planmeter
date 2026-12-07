@@ -77,7 +77,7 @@ export function renderLimits(): HTMLElement {
     }
     if (!showExample && data.error) section.appendChild(errorCard(data.error, reload));
 
-    const logs = showExample ? generateExampleData(400) : data.logs ?? [];
+    const logs = showExample ? generateExampleData(1500) : data.logs ?? [];
     const now = nowFor(logs, showExample);
     const trends = PLANS.filter((p) => p.id !== 'other').map((p) => computeLimitTrend(logs, p.id, measure, now));
 

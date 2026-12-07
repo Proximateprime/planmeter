@@ -27,3 +27,19 @@ describe('generateExampleData', () => {
     }
   });
 });
+
+describe('example data dates and limits', () => {
+  it('dates the sessions in the 60 days up to today', () => {
+    const rows = generateExampleData(200, 42, '2026-12-07');
+    const dates = rows.map((r) => r.work_date).sort();
+    expect(dates[dates.length - 1] <= '2026-12-07').toBe(true);
+    expect(dates[0] >= '2026-10-09').toBe(true);
+  });
+
+  it('keeps every % of limit in range', () => {
+    for (const row of generateExampleData(500)) {
+      expect(row.limit_pct).toBeGreaterThanOrEqual(0.01);
+      expect(row.limit_pct).toBeLessThanOrEqual(100);
+    }
+  });
+});

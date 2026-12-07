@@ -169,10 +169,10 @@ export function renderVs(): HTMLElement {
     const sides = [result.a, result.b];
     const rows = [
       {
-        label: 'Sample size',
+        label: 'Sessions counted',
         values: sides.map(
           (s) =>
-            `n = ${s.n}${s.nLogs !== s.n ? ` <span class="muted">(of ${s.nLogs})</span>` : ''}${s.n < 5 ? ' <span class="badge low-sample">low sample</span>' : ''}`,
+            `${s.n}${s.nLogs !== s.n ? ` <span class="muted">(of ${s.nLogs} logged)</span>` : ''}${s.n < 5 ? ' <span class="badge low-sample">low sample</span>' : ''}`,
         ),
       },
       {
@@ -206,8 +206,13 @@ export function renderVs(): HTMLElement {
     wrap.appendChild(tableScroll);
 
     const taskTitle = document.createElement('h3');
-    taskTitle.textContent = '% of limit used per session, by task type (median)';
+    taskTitle.textContent = '% of limit used per session, by task type';
     wrap.appendChild(taskTitle);
+    const taskHint = document.createElement('p');
+    taskHint.className = 'hint';
+    taskHint.textContent =
+      'Medians, compared within the same limit window. Lower leaves more room for other work. Rows both plans have come first.';
+    wrap.appendChild(taskHint);
 
     const rowKey = (t: { taskType: string; limitWindow: string }) => `${t.taskType}|${t.limitWindow}`;
     const taskTypes = new Set<string>([...sides[0].byTaskType.map(rowKey), ...sides[1].byTaskType.map(rowKey)]);
@@ -224,11 +229,21 @@ export function renderVs(): HTMLElement {
       wrap.appendChild(p);
     } else {
       const findFor = (side: typeof sides[number], key: string) => side.byTaskType.find((t) => rowKey(t) === key);
+      // Rows both plans have first (those are the comparisons), then in the usual task
+      // and window order, so the same task's windows sit together.
+      const taskOrder = (key: string) => {
+        const [tt, w] = key.split('|');
+        const both = findFor(sides[0], key) && findFor(sides[1], key) ? 0 : 1;
+        const ti = TASK_TYPES.findIndex((x) => x.id === tt);
+        const wi = LIMIT_WINDOWS.findIndex((x) => x.id === w);
+        return both * 10000 + (ti < 0 ? 99 : ti) * 10 + (wi < 0 ? 9 : wi);
+      };
+      const orderedKeys = Array.from(taskTypes).sort((x, y) => taskOrder(x) - taskOrder(y));
       const taskTable = document.createElement('table');
       taskTable.innerHTML = `
         <thead><tr><th>Task type</th><th>${planLabel(state.a)}</th><th>${planLabel(state.b)}</th></tr></thead>
         <tbody>
-          ${Array.from(taskTypes)
+          ${orderedKeys
             .map((tt) => {
               const aE = findFor(sides[0], tt);
               const bE = findFor(sides[1], tt);
