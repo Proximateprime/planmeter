@@ -15,6 +15,7 @@ import {
   type TaskType,
   type TimeToLimitUnit,
 } from '../config/plans';
+import { todayLocalDateString } from './local-date';
 import { WINDOW_MAX_HOURS, timeToLimitHours } from './time-to-limit';
 import type { UsageLogInsert } from './types';
 
@@ -165,7 +166,11 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
   }
 
   // work date
-  const maxDate = maxAllowedWorkDate(now);
+  // Today in the person's own time zone. The database allows UTC tomorrow, which in the
+  // evening in the Americas is two local days ahead, so that alone let future dates through.
+  const localToday = todayLocalDateString(now);
+  const dbMax = maxAllowedWorkDate(now);
+  const maxDate = localToday < dbMax ? localToday : dbMax;
   if (draft.workDate.trim() === '') {
     errors.workDate = 'Choose a date.';
   } else if (!isRealDate(draft.workDate)) {
