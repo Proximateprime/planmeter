@@ -536,13 +536,6 @@ export function renderForm(): HTMLElement {
       showSuccessState();
       return;
     }
-    // A person who pastes a report and presses Save straight away can beat the
-    // 3-second bot check. Faking success there would drop their session without a
-    // word, so say so and let them press Save again.
-    if (isSubmittedTooFast(formRenderedAt, submittedAt)) {
-      setStatus('That was quick. Check the details, then press Save again.', 'info');
-      return;
-    }
 
     if (isLocalRateLimited(readSubmissionTimestamps(), submittedAt)) {
       setStatus(
@@ -556,6 +549,15 @@ export function renderForm(): HTMLElement {
     if (!result.valid || !result.value) {
       showErrors(result.errors);
       setStatus('Please fix the highlighted fields.', 'error');
+      return;
+    }
+
+    // Checked after the fields, so missing details are marked first. A person who
+    // pastes a report and presses Save straight away can beat the 3-second bot check.
+    // Faking success there would drop their session without a word, so say so and
+    // let them press Save again.
+    if (isSubmittedTooFast(formRenderedAt, submittedAt)) {
+      setStatus('That was quick. Check the details, then press Save again.', 'info');
       return;
     }
 
