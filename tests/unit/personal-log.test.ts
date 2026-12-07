@@ -83,3 +83,14 @@ describe('personal-log (localStorage "My sessions")', () => {
     expect(getMySessions()).toEqual([]);
   });
 });
+
+describe('a damaged saved list', () => {
+  it('skips broken entries instead of breaking the page', () => {
+    localStorage.setItem(
+      'planmeter_my_sessions_v1',
+      JSON.stringify([null, 5, { id: 'x' }, { id: 'ok', loggedAtMs: 2000, entry: makeEntry() }]),
+    );
+    const list = getMySessions();
+    expect(list.map((s) => s.id)).toEqual(['ok']);
+  });
+});

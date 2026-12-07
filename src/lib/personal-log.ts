@@ -12,8 +12,19 @@ function readRaw(): MySession[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    // One damaged entry (an edit in dev tools, an old format) shouldn't break every page
+    // that reads this list, so keep only entries with the shape the pages rely on.
+    return parsed.filter(
+      (s): s is MySession =>
+        typeof s === 'object' &&
+        s !== null &&
+        typeof (s as MySession).id === 'string' &&
+        Number.isFinite((s as MySession).loggedAtMs) &&
+        typeof (s as MySession).entry === 'object' &&
+        (s as MySession).entry !== null,
+    );
   } catch {
     return [];
   }
