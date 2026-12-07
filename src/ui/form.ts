@@ -162,7 +162,7 @@ export function renderForm(): HTMLElement {
           </div>
           <div class="field" id="field-harnessOther" hidden>
             <label for="input-harnessOther">Which tool?</label>
-            <input type="text" id="input-harnessOther" name="harnessOther" maxlength="60" />
+            <input type="text" id="input-harnessOther" name="harnessOther" maxlength="60" placeholder="e.g. T3 Code, Windsurf, Copilot" />
             <p class="error" id="error-harnessOther" hidden></p>
           </div>
           <div class="field" id="field-parallelSessions">
@@ -224,10 +224,11 @@ export function renderForm(): HTMLElement {
         </div>
 
         <fieldset class="field" id="field-limitOutcome">
-          <legend>How long did the limit last?</legend>
+          <legend>How long did the limit last? (optional)</legend>
           <div class="radio-row">
             <label><input type="radio" name="limitOutcome" value="hit" /> I hit the limit after&hellip;</label>
             <label><input type="radio" name="limitOutcome" value="not_hit" /> I didn't hit the limit</label>
+            <label><input type="radio" name="limitOutcome" value="" checked /> Skip this</label>
           </div>
           <p class="error" id="error-limitOutcome" hidden></p>
         </fieldset>
