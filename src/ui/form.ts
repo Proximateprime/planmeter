@@ -1,4 +1,4 @@
-import { BUG_TYPES, EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, OUTCOMES, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
+import { BUG_TYPES, EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, OUTCOMES, PLAN_BY_ID, PLANS, TASK_TYPES, USAGE_METER_TIPS, type PlanId } from '../config/plans';
 import { checkAgentEntry, parseAgentEntry, reportFromQuery, type EntryCheck } from '../lib/agent-entry';
 import { escapeHtml } from '../lib/safe-dom';
 import { friendlySaveError, insertUsageLog } from '../lib/api';
@@ -224,7 +224,8 @@ export function renderForm(): HTMLElement {
           <div class="field" id="field-limitPct">
             <label for="input-limitPct">% of limit used</label>
             <p class="hint" id="hint-limitPct">How far this session moved your plan's usage meter. If your plan shows more than one meter, log the one that moved most and pick its window.</p>
-            <input type="number" id="input-limitPct" name="limitPct" min="0.01" max="100" step="0.01" inputmode="decimal" aria-describedby="hint-limitPct" />
+            <input type="number" id="input-limitPct" name="limitPct" min="0.01" max="100" step="0.01" inputmode="decimal" aria-describedby="hint-limitPct hint-meter" />
+            <p class="hint" id="hint-meter" hidden></p>
             <p class="error" id="error-limitPct" hidden></p>
           </div>
           <div class="field" id="field-limitWindow">
@@ -325,12 +326,16 @@ export function renderForm(): HTMLElement {
   });
 
   const priceHint = form.querySelector<HTMLElement>('#hint-priceUsd')!;
+  const meterHint = form.querySelector<HTMLElement>('#hint-meter')!;
   function applyPlanDefaults(): void {
     const info = PLAN_BY_ID[planSelect.value as keyof typeof PLAN_BY_ID];
     planOtherField.hidden = planSelect.value !== 'other';
     if (!priceTouchedByUser) {
       priceInput.value = info?.defaultPriceUsd != null ? String(info.defaultPriceUsd) : '';
     }
+    const tip = USAGE_METER_TIPS[planSelect.value as PlanId];
+    meterHint.textContent = tip ?? '';
+    meterHint.hidden = !tip;
     priceHint.textContent =
       !info || info.defaultPriceUsd != null
         ? "Filled in with the plan's list price. Change it if you pay something different."
