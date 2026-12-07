@@ -1170,3 +1170,11 @@ main:focus {
     min-height: 40px;
   }
 }
+
+/* Button rows outside the hero had no spacing rule, so wrapped buttons touched. */
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
