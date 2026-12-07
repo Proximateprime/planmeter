@@ -37,7 +37,18 @@ export function renderSkill(): HTMLElement {
   const status = section.querySelector<HTMLElement>('#skill-copy-status')!;
   section.querySelector('#skill-copy')!.addEventListener('click', () => {
     const done = () => (status.textContent = 'Copied. Paste it into your agent.');
-    const fail = () => (status.textContent = "Couldn't copy here. Select the text below and copy it.");
+    const fail = () => {
+      // Select the skill text for them, so copying is one keystroke or tap away.
+      const pre = section.querySelector<HTMLElement>('.skill-text')!;
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      pre.focus({ preventScroll: true });
+      pre.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      status.textContent = "Couldn't copy here, so the skill is selected below. Copy it from there.";
+    };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(skillText).then(done, fail);
     else fail();
   });

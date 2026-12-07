@@ -1188,3 +1188,10 @@ main:focus {
 [tabindex="-1"]:focus {
   outline: none;
 }
+
+/* "Load a saved file" is a label for a hidden file input. Keyboard focus lands on
+   the hidden input, so show the ring on the label people can see. */
+.visually-hidden:focus-visible + label.btn {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
