@@ -348,6 +348,8 @@ export function renderForm(): HTMLElement {
     const parsed = parseAgentEntry(pasteInput.value, todayLocalDateString());
     showChecks(checkAgentEntry(parsed, new Date()));
     if (!parsed.found) return;
+    // Red marks from an earlier Save belong to the old values, not the ones about to be filled in.
+    clearErrors();
     const d = parsed.draft;
     planSelect.value = d.plan;
     planOtherInput.value = d.planOther;
