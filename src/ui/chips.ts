@@ -21,8 +21,10 @@ export function renderChipGroup(
   if (groupLabel) el.setAttribute('aria-label', groupLabel);
 
   options.forEach((opt, index) => {
-    // Ids by position: free-text values (model names) can hold spaces, which ids can't.
-    const id = `chip-${groupName}-${index}`;
+    // Free-text values (model names) can hold spaces, which ids can't: those get a cleaned
+    // id plus their position, so two names that clean up the same stay apart.
+    const safe = /^[A-Za-z0-9_-]+$/.test(opt.id) ? opt.id : `${opt.id.replace(/[^A-Za-z0-9_-]/g, '_')}-${index}`;
+    const id = `chip-${groupName}-${safe}`;
     const label = document.createElement('label');
     label.className = 'chip';
     label.setAttribute('for', id);
