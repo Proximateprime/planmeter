@@ -98,6 +98,8 @@ export function parseCompareState(params: URLSearchParams, now: Date = new Date(
   const isDate = (v: string | null) => (v !== null && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   let dateFrom = isDate(params.get('from'));
   let dateTo = isDate(params.get('to'));
+  // Dates typed the wrong way round still mean the range between them.
+  if (dateFrom && dateTo && dateFrom > dateTo) [dateFrom, dateTo] = [dateTo, dateFrom];
   const rangeRaw = params.get('range');
   let datePreset: DateRangePreset = dateFrom || dateTo ? 'custom' : 'all';
   if (rangeRaw === '7d' || rangeRaw === '30d' || rangeRaw === '90d') {

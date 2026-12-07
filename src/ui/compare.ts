@@ -423,12 +423,15 @@ export function renderCompare(): HTMLElement {
       const { from, to } = resolveDateRangePreset(preset, new Date());
       setState({ datePreset: preset, filters: { ...state.filters, dateFrom: from, dateTo: to }, page: 1 });
     });
-    dateFromInput.addEventListener('change', () => {
-      setState({ filters: { ...state.filters, dateFrom: dateFromInput.value || null }, page: 1 });
-    });
-    dateToInput.addEventListener('change', () => {
-      setState({ filters: { ...state.filters, dateTo: dateToInput.value || null }, page: 1 });
-    });
+    // A From after the To would match nothing, so take the two dates in either order.
+    const setCustomDates = () => {
+      let from = dateFromInput.value || null;
+      let to = dateToInput.value || null;
+      if (from && to && from > to) [from, to] = [to, from];
+      setState({ filters: { ...state.filters, dateFrom: from, dateTo: to }, page: 1 });
+    };
+    dateFromInput.addEventListener('change', setCustomDates);
+    dateToInput.addEventListener('change', setCustomDates);
 
     const measureSelect = wrap.querySelector<HTMLSelectElement>('#filter-measure')!;
     measureSelect.value = state.measure;

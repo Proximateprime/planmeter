@@ -81,3 +81,12 @@ describe('vs view URL state', () => {
     expect(parsed).toEqual({ a: null, b: null });
   });
 });
+
+describe('reversed custom dates', () => {
+  it('reads a From after the To as the range between them', () => {
+    const state = parseCompareState(new URLSearchParams('from=2026-03-31&to=2026-03-01'));
+    expect(state.filters.dateFrom).toBe('2026-03-01');
+    expect(state.filters.dateTo).toBe('2026-03-31');
+    expect(state.datePreset).toBe('custom');
+  });
+});
