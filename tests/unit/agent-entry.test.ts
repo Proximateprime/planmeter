@@ -251,3 +251,44 @@ describe('month-name dates and a missing price', () => {
     expect(parseAgentEntry(text, TODAY).draft.priceUsd).toBe('25');
   });
 });
+
+describe('what agents really write', () => {
+  const head = `PLANMETER v1\nplan: claude_pro\nprice_usd: 20\nfiles_changed: 3\nlimit_window: 5h\nwork_date: ${TODAY}\n`;
+
+  it('treats n/a, none and unknown as left out', () => {
+    const p = parseAgentEntry(`${head}task_type: docs\nlimit_pct: 10\nprs: n/a\nbug_type: none\nmodel: unknown\nharness: N/A\ntime_to_limit_hours: n/a`, TODAY);
+    expect(p.draft).toMatchObject({ prs: '', bugType: '', model: '', harness: '', timeToLimitValue: '', limitOutcome: '' });
+    expect(checkAgentEntry(p, NOW).some((c) => c.level === 'fail')).toBe(false);
+  });
+
+  it('reads approximations and bracketed asides as the plain value', () => {
+    const p = parseAgentEntry(
+      `PLANMETER v1\nplan: claude_pro\nprice_usd: 20\ntask_type: feature\nfiles_changed: 12 (excluding lockfiles)\nlines_changed: 486 (+420/-66)\nagent_hours: ~2 hrs\nlimit_pct: ~15%\nlimit_window: weekly (resets Monday)\nwork_date: ${TODAY} (today)`,
+      TODAY,
+    );
+    expect(p.draft).toMatchObject({ filesChanged: '12', linesChanged: '486', agentHours: '2', limitPct: '15', limitWindow: 'weekly', workDate: TODAY });
+  });
+
+  it.each(['5-hr', '5 hrs', 'session', 'Current session'])('reads limit_window %s as 5h', (w) => {
+    expect(parseAgentEntry(`PLANMETER v1\nlimit_window: ${w}`, TODAY).draft.limitWindow).toBe('5h');
+  });
+
+  it.each([
+    ['completed', 'done'],
+    ['Done ✅', 'done'],
+    ['partially done', 'partial'],
+    ['partial success', 'partial'],
+  ])('reads outcome %s as %s', (raw, want) => {
+    expect(parseAgentEntry(`PLANMETER v1\noutcome: ${raw}`, TODAY).draft.outcome).toBe(want);
+  });
+
+  it('reads bug_type "logic bug" as logic', () => {
+    expect(parseAgentEntry('PLANMETER v1\ntask_type: bugfix\nbug_type: logic bug', TODAY).draft.bugType).toBe('logic');
+  });
+
+  it('keeps free text as written', () => {
+    const p = parseAgentEntry('PLANMETER v1\nnote: Added a parser (with tests)\nmodel: ~Sonnet', TODAY);
+    expect(p.draft.note).toBe('Added a parser (with tests)');
+    expect(p.draft.model).toBe('~Sonnet');
+  });
+});

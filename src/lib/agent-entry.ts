@@ -121,6 +121,10 @@ const WINDOW_ALIASES: Record<string, string> = {
   '5hour': '5h',
   '5hours': '5h',
   fivehour: '5h',
+  '5hr': '5h',
+  '5hrs': '5h',
+  session: '5h',
+  currentsession: '5h',
   weekly: 'weekly',
   week: 'weekly',
   monthly: 'monthly',
@@ -138,6 +142,21 @@ function normalizeCommas(raw: string): string {
     if (/^\d+,\d{1,2}$/.test(num)) return num.replace(',', '.');
     return num;
   });
+}
+
+/** "n/a", "none", "unknown" and the like mean the agent couldn't measure it: treat as left out. */
+const PLACEHOLDER_RE = /^(n\/?a|none|unknown|null|nil|tbd|not\s+(?:sure|known|applicable|logged|measured)|-+|—)\.?$/i;
+
+/** Free-text keys whose value is kept as written; the rest get "~15%" and "12 (excl. lockfiles)" tidied. */
+const TEXT_KEYS = new Set(['plan', 'plan_other', 'note', 'model', 'harness_other']);
+
+/** "~15%", "about 2 hrs", "486 (+420/-66)" and "2026-12-07 (today)" read as their plain value. */
+function dropApproximation(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^(?:~|≈|about\s+|approx\.?\s+|approximately\s+|roughly\s+|around\s+)\s*/i, '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .trim();
 }
 
 function stripNumber(raw: string): string {
@@ -424,11 +443,13 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     if (sawGap && !(BLOCK_KEY_RE.test(keyAsWritten) && KNOWN_KEYS.has(alias(KEY_ALIASES, keyAsWritten)))) break;
     const rawKey = match[1].trim().toLowerCase().replace(/\s+/g, '_');
     const key = alias(KEY_ALIASES, rawKey);
-    const value = key === 'work_date' ? normalizeSlashDate(match[2]) : match[2].trim();
     if (!KNOWN_KEYS.has(key)) {
       issues.push(`Ignored an unknown line: ${key}.`);
       continue;
     }
+    if (PLACEHOLDER_RE.test(match[2].trim())) continue; // "prs: n/a" means not measured
+    const tidied = TEXT_KEYS.has(key) ? match[2].trim() : dropApproximation(match[2]);
+    const value = key === 'work_date' ? normalizeSlashDate(tidied) : tidied;
     if (keys.includes(key)) {
       issues.push(`"${key}" was listed twice; used the last one.`);
     } else {
@@ -469,8 +490,12 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     }
 
     if (key === 'outcome') {
-      const v = value.toLowerCase();
-      const map: Record<string, string> = { done: 'done', fixed: 'done', yes: 'done', success: 'done', partial: 'partial', partly: 'partial', failed: 'failed', fail: 'failed', no: 'failed', not_fixed: 'failed' };
+      const v = value.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim();
+      const map: Record<string, string> = {
+        done: 'done', fixed: 'done', yes: 'done', success: 'done', complete: 'done', completed: 'done', succeeded: 'done', worked: 'done',
+        partial: 'partial', partly: 'partial', partially: 'partial', partially_done: 'partial', partial_success: 'partial', partly_done: 'partial',
+        failed: 'failed', fail: 'failed', no: 'failed', not_fixed: 'failed', not_done: 'failed',
+      };
       draft.outcome = alias(map, v.replace(/\s+/g, '_'));
       continue;
     }
@@ -496,6 +521,7 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     else if (numeric.includes(field)) parsed = stripNumber(value);
     else if (lowered.includes(field)) parsed = value.toLowerCase().replace(/[\s-]+/g, '_');
     if (field === 'taskType') parsed = alias(TASK_TYPE_ALIASES, parsed);
+    if (field === 'bugType') parsed = parsed.replace(/_bugs?$/, '');
     (draft[field] as string) = parsed;
   }
 
