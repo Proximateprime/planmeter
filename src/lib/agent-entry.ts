@@ -148,15 +148,18 @@ function normalizeCommas(raw: string): string {
 const PLACEHOLDER_RE = /^(n\/?a|none|unknown|null|nil|tbd|not\s+(?:sure|known|applicable|logged|measured)|-+|—)\.?$/i;
 
 /** Free-text keys whose value is kept as written; the rest get "~15%" and "12 (excl. lockfiles)" tidied. */
-const TEXT_KEYS = new Set(['plan', 'plan_other', 'note', 'model', 'harness_other']);
+const TEXT_KEYS = new Set(['plan', 'plan_other', 'note', 'model', 'harness', 'harness_other']);
 
 /** "~15%", "about 2 hrs", "486 (+420/-66)" and "2026-12-07 (today)" read as their plain value. */
 function dropApproximation(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^(?:~|≈|about\s+|approx\.?\s+|approximately\s+|roughly\s+|around\s+)\s*/i, '')
-    .replace(/\s*\([^)]*\)\s*$/, '')
-    .trim();
+  const v = raw.trim().replace(/^(?:~|≈|about\s+|approx\.?\s+|approximately\s+|roughly\s+|around\s+)\s*/i, '');
+  // A bracket that names a unit or period ("90 (minutes)", "$200 (annual)") changes the number's
+  // meaning, so it stays and the normal checks flag the value instead of reading it wrongly.
+  const bracket = /\s*\(([^)]*)\)\s*$/.exec(v);
+  if (bracket && /\b(?:m|mins?|minutes?|h|hrs?|hours?|d|days?|weeks?|wk|months?|mo|years?|yr|annual|annually|yearly|usd|eur|gbp|cad|aud)\b|[€£]/i.test(bracket[1])) {
+    return v.trim();
+  }
+  return v.replace(/\s*\([^)]*\)\s*$/, '').trim();
 }
 
 function stripNumber(raw: string): string {
@@ -504,6 +507,13 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     }
 
     if (key === 'harness') {
+      // "other (Grok bot)": Other, with the name from the bracket.
+      const otherNamed = /^other\s*[(:\-–]\s*(.+?)\)?$/i.exec(value);
+      if (otherNamed) {
+        draft.harness = 'other';
+        if (!keys.includes('harness_other')) draft.harnessOther = otherNamed[1].trim().slice(0, 60);
+        continue;
+      }
       const id = alias(HARNESS_ALIASES, value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
       if ((HARNESS_IDS as string[]).includes(id) || id === '') {
         draft.harness = id;

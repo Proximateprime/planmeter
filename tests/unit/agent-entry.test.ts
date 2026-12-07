@@ -293,3 +293,24 @@ describe('what agents really write', () => {
     expect(p.draft.model).toBe('~Sonnet');
   });
 });
+
+describe('brackets that change the meaning', () => {
+  it.each([
+    ['agent_hours', '90 (minutes)'],
+    ['time_to_limit_hours', '2 (days)'],
+    ['price_usd', '$200 (annual)'],
+  ])('keeps %s "%s" so the checks flag it', (key, raw) => {
+    const p = parseAgentEntry(`PLANMETER v1\nplan: claude_pro\n${key}: ${raw}`, TODAY);
+    const field = { agent_hours: 'agentHours', time_to_limit_hours: 'timeToLimitValue', price_usd: 'priceUsd' }[key] as 'agentHours';
+    expect(p.draft[field]).not.toMatch(/^\d+(\.\d+)?$/);
+  });
+
+  it('reads harness "other (Grok bot)" with the tool name', () => {
+    const p = parseAgentEntry('PLANMETER v1\nharness: other (Grok bot)', TODAY);
+    expect(p.draft).toMatchObject({ harness: 'other', harnessOther: 'Grok bot' });
+  });
+
+  it('still drops a plain aside', () => {
+    expect(parseAgentEntry('PLANMETER v1\nfiles_changed: 12 (excluding lockfiles)', TODAY).draft.filesChanged).toBe('12');
+  });
+});
