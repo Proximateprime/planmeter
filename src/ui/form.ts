@@ -65,12 +65,12 @@ export const SAVE_GIVE_UP_MS = 45000;
 
 /** One line of instant value after a save: how many sessions like this one fit in the window. */
 export function fitSentence(limitPct: number, limitWindow: string): string {
-  const windowName = limitWindow === '5h' ? '5-hour window' : limitWindow === 'weekly' ? 'weekly limit' : 'monthly limit';
+  const windowName = limitWindow === '5h' ? '5-hour window' : limitWindow === 'weekly' ? 'weekly window' : 'monthly window';
   if (!(limitPct > 0)) return '';
   if (limitPct >= 100) return `This session used your whole ${windowName}.`;
   const fit = Math.floor(100 / limitPct);
   if (fit < 2) return `This session used ${limitPct}% of your ${windowName}, so there's room for less than one more like it.`;
-  return `This session used ${limitPct}% of your ${windowName}, so about ${fit} like it fit in one.`;
+  return `This session used ${limitPct}% of your ${windowName}, so about ${fit} sessions like it fit in one ${windowName}.`;
 }
 
 export function renderForm(): HTMLElement {
