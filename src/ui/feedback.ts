@@ -53,13 +53,29 @@ function buildDialog(): HTMLDialogElement {
   const submitBtn = dialog.querySelector<HTMLButtonElement>('#feedback-submit')!;
   const closeBtn = dialog.querySelector<HTMLButtonElement>('#feedback-close')!;
 
+  let sent = false;
+  let sending = false;
+
   messageInput.addEventListener('input', () => {
     counter.textContent = `${messageInput.value.length} / ${MAX_MESSAGE_LENGTH}`;
   });
 
   closeBtn.addEventListener('click', () => dialog.close());
+  // Close on a click on the dimmed backdrop only. The dialog element itself also
+  // receives clicks in its own padding, and a text selection that ends outside the
+  // box, so check where the press started and ended rather than e.target alone.
+  let pressStartedOutside = false;
+  const outsideBox = (e: MouseEvent): boolean => {
+    const r = dialog.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return false;
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  dialog.addEventListener('mousedown', (e) => {
+    pressStartedOutside = e.target === dialog && outsideBox(e);
+  });
   dialog.addEventListener('click', (e) => {
-    if (e.target === dialog) dialog.close();
+    if (e.target === dialog && pressStartedOutside && outsideBox(e)) dialog.close();
+    pressStartedOutside = false;
   });
 
   function clearErrors(): void {
@@ -67,16 +83,28 @@ function buildDialog(): HTMLDialogElement {
       el.hidden = true;
       el.textContent = '';
     }
+    for (const el of Array.from(dialog.querySelectorAll<HTMLElement>('[aria-invalid]'))) {
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    }
   }
 
   function showErrors(errors: FeedbackFieldErrors): void {
+    let first: HTMLElement | null = null;
     for (const [key, message] of Object.entries(errors)) {
       const errorEl = dialog.querySelector<HTMLElement>(`#feedback-error-${key}`);
+      const input = dialog.querySelector<HTMLElement>(`#feedback-${key}`);
       if (errorEl && message) {
         errorEl.textContent = message;
         errorEl.hidden = false;
+        if (input) {
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', errorEl.id);
+          first ??= input;
+        }
       }
     }
+    first?.focus();
   }
 
   function setStatus(message: string, kind: 'error' | 'success' | '' = ''): void {
@@ -102,6 +130,7 @@ function buildDialog(): HTMLDialogElement {
     setStatus('');
 
     if (isFeedbackHoneypotTriggered(websiteInput.value)) {
+      sent = true;
       setStatus('Thanks. I read every one of these.', 'success');
       setTimeout(() => dialog.close(), 1200);
       return;
@@ -120,6 +149,7 @@ function buildDialog(): HTMLDialogElement {
     }
 
     submitBtn.disabled = true;
+    sending = true;
     setStatus('Sending…', '');
 
     insertFeedback({
@@ -131,21 +161,40 @@ function buildDialog(): HTMLDialogElement {
       page: (window.location.hash || '#/').slice(0, 200),
     })
       .then((res) => {
-        submitBtn.disabled = false;
+        sending = false;
         if (res.ok) {
+          // Keep Send disabled until the dialog closes, so a second press can't send it twice.
+          if (!dialog.open) {
+            // Closed while it was sending: clear it now, since no close event will follow.
+            resetForm();
+            return;
+          }
+          sent = true;
           setStatus('Thanks. I read every one of these.', 'success');
           setTimeout(() => dialog.close(), 1500);
         } else {
+          submitBtn.disabled = false;
           setStatus("That didn't send. Try again in a minute.", 'error');
         }
       })
       .catch(() => {
+        sending = false;
         submitBtn.disabled = false;
         setStatus("That didn't send. Try again in a minute.", 'error');
       });
   });
 
-  dialog.addEventListener('close', resetForm);
+  // A message that was sent is cleared. One that wasn't (Esc, the close button, a
+  // click outside) stays, so closing by accident doesn't lose what was typed.
+  dialog.addEventListener('close', () => {
+    if (sent) resetForm();
+    else if (!sending) {
+      clearErrors();
+      setStatus('');
+      submitBtn.disabled = false;
+    }
+    sent = false;
+  });
 
   return dialog;
 }
