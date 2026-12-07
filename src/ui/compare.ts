@@ -663,9 +663,15 @@ export function renderCompare(): HTMLElement {
           av = a.log.limit_pct;
           bv = b.log.limit_pct;
           break;
-        default:
-          av = a.metric ?? -Infinity;
-          bv = b.metric ?? -Infinity;
+        default: {
+          // Entries without this measure have no value to sort by: keep them at the end
+          // either way. (-Infinity minus -Infinity is NaN, which scrambles the order.)
+          if (a.metric === null || b.metric === null) {
+            return a.metric === b.metric ? 0 : a.metric === null ? 1 : -1;
+          }
+          av = a.metric;
+          bv = b.metric;
+        }
       }
       return (av - bv) * dirMul;
     });
@@ -693,6 +699,7 @@ export function renderCompare(): HTMLElement {
         </select>
       </div>
       <div class="field" style="margin:0;">
+        <label for="sort-dir" class="visually-hidden">Sort order</label>
         <select id="sort-dir">
           <option value="desc">Descending</option>
           <option value="asc">Ascending</option>
@@ -739,7 +746,7 @@ export function renderCompare(): HTMLElement {
             td.textContent = log.model ?? '—';
             break;
           case 'task':
-            td.textContent = log.task_type;
+            td.textContent = TASK_TYPES.find((t) => t.id === log.task_type)?.label ?? log.task_type;
             break;
           case 'files':
             td.textContent = log.files_changed === null ? '—' : String(log.files_changed);
@@ -757,7 +764,7 @@ export function renderCompare(): HTMLElement {
             td.textContent = `${log.limit_pct}%`;
             break;
           case 'window':
-            td.textContent = log.limit_window;
+            td.textContent = LIMIT_WINDOWS.find((w) => w.id === log.limit_window)?.label ?? log.limit_window;
             break;
           case 'timeToLimit':
             td.textContent = log.hit_limit === false ? "didn't hit it" : formatTimeToLimit(log.time_to_limit_hours);
