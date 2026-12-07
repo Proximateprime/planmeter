@@ -108,7 +108,9 @@ export function renderProfiles(): HTMLElement {
         const task = `${taskLabel(p.taskType)}${p.bugType ? ` <span class="muted">(${escapeHtml(bugLabel(p.bugType))})</span>` : ''}`;
         const rec = p.recommended
           ? `<strong>${escapeHtml(p.recommended.model)}</strong> <span class="muted">${pct(p.recommended.successRate)} done in ${p.recommended.n} sessions</span>`
-          : '<span class="muted">Not enough logs yet</span>';
+          : p.candidates.some((c) => c.n >= MIN_PROFILE_SAMPLE)
+            ? '<span class="muted">No model has got this done yet</span>'
+            : '<span class="muted">Not enough logs yet</span>';
         const others = p.candidates
           .filter((c) => c !== p.recommended)
           .slice(0, 3)

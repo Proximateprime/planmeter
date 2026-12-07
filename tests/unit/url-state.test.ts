@@ -96,3 +96,11 @@ describe('reversed custom dates', () => {
     expect(state.datePreset).toBe('custom');
   });
 });
+
+describe('shared links with impossible dates', () => {
+  it('ignores a date that does not exist', () => {
+    const state = parseCompareState(new URLSearchParams('from=2025-13-01&to=2025-02-30'));
+    expect(state.filters.dateFrom).toBeNull();
+    expect(state.filters.dateTo).toBeNull();
+  });
+});

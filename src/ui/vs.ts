@@ -206,6 +206,11 @@ export function renderVs(): HTMLElement {
     tableScroll.className = 'table-scroll';
     tableScroll.appendChild(table);
     wrap.appendChild(tableScroll);
+    const countHint = document.createElement('p');
+    countHint.className = 'hint';
+    countHint.textContent =
+      "Sessions counted leaves out sessions that didn't report this work measure, and outliers, the same way the leaderboard does.";
+    wrap.appendChild(countHint);
 
     const taskTitle = document.createElement('h3');
     taskTitle.textContent = '% of limit used per session, by task type';

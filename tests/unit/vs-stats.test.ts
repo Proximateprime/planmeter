@@ -77,3 +77,19 @@ describe('computeHeadToHead', () => {
     expect(feature?.medianLimitPct).toBe(50);
   });
 });
+
+describe('head to head leaves out outliers like the leaderboard', () => {
+  it('drops one extreme session from the median', () => {
+    const base = (files: number) =>
+      ({
+        id: Math.random().toString(36), created_at: '2026-12-01T00:00:00Z', plan: 'claude_pro', plan_other: null, price_usd: 20,
+        task_type: 'feature', files_changed: files, agent_hours: null, prs: null, lines_changed: null, limit_window: 'monthly',
+        limit_pct: 10, work_date: '2026-12-01', note: null, model: null, effort: null, harness: null, harness_other: null,
+        parallel_sessions: null, hit_limit: null, time_to_limit_hours: null, retries_minutes: null, outcome: null, bug_type: null,
+      }) as UsageLog;
+    const logs = [10, 11, 12, 10, 11, 9, 5000].map(base);
+    const r = computeHeadToHead(logs, 'claude_pro', 'claude_max_5x', 'files_changed', 'perDollar');
+    expect(r.a.n).toBe(6);
+    expect(r.a.nLogs).toBe(7);
+  });
+});

@@ -67,7 +67,7 @@ export function isRealDate(raw: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
-/** Today's date (UTC) as YYYY-MM-DD, the max allowed work_date per the DB check (today + 1). */
+/** Tomorrow's date (UTC) as YYYY-MM-DD: the latest work_date the database accepts (UTC today + 1). */
 export function maxAllowedWorkDate(now: Date): string {
   const utc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   utc.setUTCDate(utc.getUTCDate() + 1);
@@ -199,7 +199,7 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     errors.harness = 'Choose a valid tool.';
   }
   const harnessOtherTrimmed = draft.harnessOther.trim();
-  if (harnessOtherTrimmed.length > 60) {
+  if (harnessTrimmed === 'other' && harnessOtherTrimmed.length > 60) {
     errors.harnessOther = 'Keep it under 60 characters.';
   }
 
@@ -226,7 +226,7 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
       errors.timeToLimitValue = 'Enter how long it took.';
     } else if (amount <= 0 || timeToLimitHours(amount, draft.timeToLimitUnit) > MAX_TIME_TO_LIMIT_HOURS) {
       errors.timeToLimitValue =
-        draft.timeToLimitUnit === 'days' ? 'Enter from 0 to 83.3 days.' : 'Enter from 0 to 2000 hours.';
+        draft.timeToLimitUnit === 'days' ? 'Enter more than 0 and at most 83.3 days.' : 'Enter more than 0 and at most 2000 hours.';
     } else {
       timeToLimitHoursValue = timeToLimitHours(amount, draft.timeToLimitUnit);
     }
@@ -271,7 +271,8 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     model: modelTrimmed === '' ? null : modelTrimmed,
     effort: effortTrimmed === '' ? null : (effortTrimmed as EffortLevel),
     harness: harnessTrimmed === '' ? null : (harnessTrimmed as Harness),
-    harness_other: harnessOtherTrimmed === '' ? null : harnessOtherTrimmed,
+    // A name typed under Other is dropped if they then picked a listed tool.
+    harness_other: harnessTrimmed === 'other' && harnessOtherTrimmed !== '' ? harnessOtherTrimmed : null,
     parallel_sessions: parallelSessions ?? null,
     hit_limit: hitLimit,
     time_to_limit_hours: timeToLimitHoursValue,

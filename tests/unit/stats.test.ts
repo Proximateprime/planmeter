@@ -86,3 +86,18 @@ describe('tukeyOutliersLogScale', () => {
     expect(tukeyOutliersLogScale(values)).toHaveLength(values.length);
   });
 });
+
+describe('tukeyOutliersLogScale, second look', () => {
+  it('flags nothing when most values are identical', () => {
+    expect(tukeyOutliersLogScale([5, 5, 5, 5, 5, 6, 7])).toEqual([false, false, false, false, false, false, false]);
+  });
+
+  it('gives the same answer whatever the units', () => {
+    const small = [0.01, 0.02, 0.03, 0.04, 0.3];
+    expect(tukeyOutliersLogScale(small)).toEqual(tukeyOutliersLogScale(small.map((v) => v * 1000)));
+  });
+
+  it('never flags a zero', () => {
+    expect(tukeyOutliersLogScale([0, 10, 11, 12, 10, 11])[0]).toBe(false);
+  });
+});
