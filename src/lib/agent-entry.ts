@@ -84,19 +84,33 @@ function squash(raw: string): string {
   return raw.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9+]/g, '');
 }
 
+/** Like squash, but keeps what's in brackets ("Claude Max (20x)") and drops a trailing "plan". */
+function squashKeepingBrackets(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/\s+(plan|subscription|tier)\s*$/, '')
+    .replace(/[^a-z0-9+]/g, '');
+}
+
 /** Accepts a plan id ("claude_max_20x") or its label ("Claude Max 20x"), case-insensitive. */
 export function resolvePlan(raw: string): PlanId | null {
   const value = raw.trim();
   if (value === '') return null;
   if ((PLAN_BY_ID as Record<string, unknown>)[value]) return value as PlanId;
-  const target = squash(value);
-  for (const p of PLANS) {
-    if (squash(p.id) === target || squash(p.label) === target) return p.id;
+  // Brackets can name the product ("ChatGPT Plus (Codex)") or the tier ("Claude Max (20x)"),
+  // so try the name both without and with what's inside them.
+  const targets = Array.from(new Set([squashKeepingBrackets(value), squash(value.replace(/\s+(plan|subscription|tier)\s*$/i, ''))]));
+  const labelForms = (p: (typeof PLANS)[number]) => [squash(p.id), squash(p.label), squashKeepingBrackets(p.label)];
+  for (const target of targets) {
+    for (const p of PLANS) {
+      if (labelForms(p).includes(target)) return p.id;
+    }
   }
   // Without the vendor's name: "Copilot Pro" for "GitHub Copilot Pro", "Max 20x". Only
   // when exactly one plan fits, so "Pro" alone stays unmatched.
-  if (target.length >= 5) {
-    const fits = PLANS.filter((p) => p.id !== 'other' && squash(p.label).endsWith(target));
+  for (const target of targets) {
+    if (target.length < 5) continue;
+    const fits = PLANS.filter((p) => p.id !== 'other' && labelForms(p).some((f) => f.endsWith(target)));
     if (fits.length === 1) return fits[0].id;
   }
   return null;
@@ -127,8 +141,12 @@ function normalizeCommas(raw: string): string {
 }
 
 function stripNumber(raw: string): string {
-  // Tolerate "18%", "$200", "1,250" and "0,5" from agents.
-  return normalizeCommas(raw.trim().replace(/[%$\s]/g, ''));
+  // Tolerate "18%", "$200", "1,250", "0,5", "200 USD" and "$200/mo" from agents.
+  const withoutUnits = raw
+    .trim()
+    .replace(/\s*(\/\s*(mo|month)|per\s+month|a\s+month|monthly)\.?\s*$/i, '')
+    .replace(/^(usd|us\$)\s*|\s*usd$/i, '');
+  return normalizeCommas(withoutUnits.replace(/[%$\s]/g, ''));
 }
 
 type DurationUnit = 'minutes' | 'hours' | 'days';
@@ -427,14 +445,14 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
 
     if (key === 'limit_window') {
       const squashed = value.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(window|limit)$/, '');
-      draft.limitWindow = WINDOW_ALIASES[squashed] ?? value;
+      draft.limitWindow = Object.prototype.hasOwnProperty.call(WINDOW_ALIASES, squashed) ? WINDOW_ALIASES[squashed] : value;
       continue;
     }
 
     if (key === 'outcome') {
       const v = value.toLowerCase();
       const map: Record<string, string> = { done: 'done', fixed: 'done', yes: 'done', success: 'done', partial: 'partial', partly: 'partial', failed: 'failed', fail: 'failed', no: 'failed', not_fixed: 'failed' };
-      draft.outcome = map[v.replace(/\s+/g, '_')] ?? v;
+      draft.outcome = alias(map, v.replace(/\s+/g, '_'));
       continue;
     }
 
@@ -484,7 +502,6 @@ export interface EntryCheck {
   message: string;
 }
 
-const WINDOW_HOURS: Record<string, number> = { '5h': 5, weekly: 24 * 7, monthly: 24 * 30.44 };
 
 /**
  * Tests an agent's entry before it is saved: hard failures (the same rules the
@@ -530,8 +547,8 @@ export function checkAgentEntry(parsed: ParsedAgentEntry, now: Date = new Date()
   if (pct !== null && pct >= 100 && d.limitOutcome === 'not_hit') {
     checks.push({ level: 'warn', message: 'Used 100% of the limit but says the limit wasn\'t hit.' });
   }
-  if (ttl !== null && d.limitWindow in WINDOW_HOURS && ttl > WINDOW_HOURS[d.limitWindow]) {
-    checks.push({ level: 'warn', message: 'The limit lasted longer than its own window. Check the window or the hours.' });
+  if (ttl !== null && d.limitOutcome === 'not_hit') {
+    checks.push({ level: 'warn', message: "Says the limit wasn't hit but gives a time to the limit. The time won't be saved unless you pick \"I hit the limit\"." });
   }
   const plan = PLAN_BY_ID[d.plan as PlanId];
   if (plan?.defaultPriceUsd != null && price !== null && price > 0) {

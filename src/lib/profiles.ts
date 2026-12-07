@@ -33,8 +33,16 @@ export interface ProfileCandidate {
   /** Success rate pulled toward 50% for small samples; what the ranking uses. */
   rankingScore: number;
   failed: number;
-  /** Median monthly-equivalent % of the plan limit one session used. Lower is cheaper. */
+  /**
+   * Median monthly-equivalent % of the plan limit one session used. Each session is a % of
+   * its own plan's limit, so this only compares fairly between models used on the same plan.
+   */
   medianMonthlyLimitPct: number | null;
+  /**
+   * Median dollar share of the plan's monthly price one session used (price × that %).
+   * Unlike the %, this compares across plans, so ties are broken on it. Null without prices.
+   */
+  medianSessionCostUsd: number | null;
 }
 
 export interface TaskProfile {
@@ -79,6 +87,11 @@ export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): Tas
         rankingScore: (total + RANKING_PRIOR_SESSIONS * RANKING_PRIOR_RATE) / (scores.length + RANKING_PRIOR_SESSIONS),
         failed: entries.filter((e) => e.outcome === 'failed').length,
         medianMonthlyLimitPct: median(entries.map((e) => monthlyEquivalentPct(e.limit_pct, e.limit_window))),
+        medianSessionCostUsd: median(
+          entries
+            .filter((e) => e.price_usd !== null && Number(e.price_usd) > 0)
+            .map((e) => (Number(e.price_usd) * monthlyEquivalentPct(e.limit_pct, e.limit_window)) / 100),
+        ),
       });
     }
     candidates.sort(compareCandidates);
@@ -90,14 +103,14 @@ export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): Tas
   return profiles;
 }
 
-/** Enough data first, then higher (sample-adjusted) success, then cheaper on the limit, then more data. */
+/** Enough data first, then higher (sample-adjusted) success, then cheaper per session, then more data. */
 function compareCandidates(a: ProfileCandidate, b: ProfileCandidate): number {
   const aOk = a.n >= MIN_PROFILE_SAMPLE ? 1 : 0;
   const bOk = b.n >= MIN_PROFILE_SAMPLE ? 1 : 0;
   if (aOk !== bOk) return bOk - aOk;
   if (b.rankingScore !== a.rankingScore) return b.rankingScore - a.rankingScore;
-  const aCost = a.medianMonthlyLimitPct ?? Infinity;
-  const bCost = b.medianMonthlyLimitPct ?? Infinity;
+  const aCost = a.medianSessionCostUsd ?? Infinity;
+  const bCost = b.medianSessionCostUsd ?? Infinity;
   if (aCost !== bCost) return aCost - bCost;
   return b.n - a.n;
 }
@@ -127,7 +140,8 @@ export function buildPickerExport(logs: UsageLog[], now: Date = new Date(), isEx
       (isExample ? 'EXAMPLE DATA: made up for layout, not real sessions. Do not use to pick models. ' : '') +
       'Self-reported by PlanMeter users. success_rate: done=1, partial=0.5, failed=0. ' +
       `ranking_score: success_rate pulled toward 0.5 by ${RANKING_PRIOR_SESSIONS} imaginary sessions, so small samples rank lower; candidates are sorted by it. ` +
-      'median_monthly_limit_pct: share of a month of plan limit one session used (lower is cheaper).',
+      'median_monthly_limit_pct: share of a month of plan limit one session used, on whatever plan each session was on, so compare it only between models on the same plan. ' +
+      'median_session_cost_usd: that share times the plan price, comparable across plans (lower is cheaper); ties in ranking_score are broken by it.',
     tasks: profiles.map((p) => ({
       task_type: p.taskType,
       bug_type: p.bugType,
@@ -139,6 +153,7 @@ export function buildPickerExport(logs: UsageLog[], now: Date = new Date(), isEx
         ranking_score: round(c.rankingScore, 3),
         failed: c.failed,
         median_monthly_limit_pct: c.medianMonthlyLimitPct === null ? null : round(c.medianMonthlyLimitPct, 4),
+        median_session_cost_usd: c.medianSessionCostUsd === null ? null : round(c.medianSessionCostUsd, 4),
       })),
     })),
   };

@@ -64,6 +64,25 @@ describe('computeTaskProfiles', () => {
     expect(computeTaskProfiles(tie)[0].recommended?.model).toBe('B');
   });
 
+  it('compares cost across plans by price, not by raw % of different limits', () => {
+    // 10% of a $200 plan's 5-hour window costs more than 6% of a $20 plan's.
+    const tie = [
+      ...[1, 2, 3].map(() => log({ model: 'A', plan: 'claude_max_20x', price_usd: 200, limit_pct: 10 })),
+      ...[1, 2, 3].map(() => log({ model: 'B', plan: 'claude_pro', price_usd: 20, limit_pct: 6 })),
+    ];
+    const p = computeTaskProfiles(tie)[0];
+    expect(p.recommended?.model).toBe('B');
+    const a = p.candidates.find((c) => c.model === 'A')!;
+    const b = p.candidates.find((c) => c.model === 'B')!;
+    expect(b.medianSessionCostUsd!).toBeLessThan(a.medianSessionCostUsd!);
+    const tie2 = [
+      ...[1, 2, 3].map(() => log({ model: 'A', plan: 'claude_max_20x', price_usd: 200, limit_pct: 1 })),
+      ...[1, 2, 3].map(() => log({ model: 'B', plan: 'claude_pro', price_usd: 20, limit_pct: 6 })),
+    ];
+    // 1% of $200 is $2 of plan; 6% of $20 is $1.20, so B still wins although its % is higher.
+    expect(computeTaskProfiles(tie2)[0].recommended?.model).toBe('B');
+  });
+
   it('does not let a few lucky sessions outrank many good ones', () => {
     const logsSmall = [
       ...[1, 2, 3].map(() => log({ model: 'Lucky' })),

@@ -189,3 +189,38 @@ describe('reports copied with markdown or in other shapes', () => {
     expect(p.draft.note).toBe('Fixed the __init__ bug in a *small* module');
   });
 });
+
+describe('second review fixes', () => {
+  it('keeps the tier when it is in brackets, and ignores a trailing "plan"', () => {
+    expect(resolvePlan('Claude Max (20x)')).toBe('claude_max_20x');
+    expect(resolvePlan('Claude Max (5x)')).toBe('claude_max_5x');
+    expect(resolvePlan('Claude Pro plan')).toBe('claude_pro');
+    expect(resolvePlan('Max 5x plan')).toBe('claude_max_5x');
+    expect(resolvePlan('ChatGPT Plus (Codex)')).toBe('chatgpt_plus');
+    expect(resolvePlan('ChatGPT Pro')).toBe('chatgpt_pro');
+    expect(resolvePlan('Pro')).toBeNull();
+  });
+
+  it('treats a built-in object name as an unknown value, not a crash', () => {
+    const block = (extra: string) =>
+      `PLANMETER v1\nplan: claude_pro\nprice_usd: 20\ntask_type: feature\nfiles_changed: 3\nlimit_pct: 10\nlimit_window: weekly\nwork_date: ${TODAY}\n${extra}`;
+    for (const extra of ['outcome: constructor', 'limit_window: toString']) {
+      const parsed = parseAgentEntry(block(extra), TODAY);
+      expect(() => checkAgentEntry(parsed, NOW)).not.toThrow();
+      expect(validateUsageLogDraft(parsed.draft, NOW).valid).toBe(false);
+    }
+  });
+
+  it('warns when the limit was not hit but a time to the limit is given', () => {
+    const text = `PLANMETER v1\nplan: claude_pro\nprice_usd: 20\ntask_type: feature\nfiles_changed: 3\nlimit_pct: 10\nlimit_window: weekly\nhit_limit: no\ntime_to_limit_hours: 3\nwork_date: ${TODAY}`;
+    const checks = checkAgentEntry(parseAgentEntry(text, TODAY), NOW);
+    expect(checks.some((c) => c.level === 'warn' && /wasn't hit but gives a time/.test(c.message))).toBe(true);
+  });
+});
+
+describe('price with units', () => {
+  it.each(['200 USD', '$200/mo', '$200 / month', 'USD 200', '$200 per month', '200 USD/month'])('reads %s as 200', (price) => {
+    const text = `PLANMETER v1\nplan: claude_max_20x\nprice_usd: ${price}\ntask_type: feature\nfiles_changed: 3\nlimit_pct: 10\nlimit_window: 5h\nwork_date: ${TODAY}`;
+    expect(parseAgentEntry(text, TODAY).draft.priceUsd).toBe('200');
+  });
+});

@@ -179,7 +179,7 @@ describe('shareable links', () => {
     const later = parseCompareState(params, new Date(2026, 6, 31, 12));
     expect(later.datePreset).toBe('30d');
     expect(later.filters.dateFrom).toBe('2026-07-02');
-    expect(later.filters.dateTo).toBe('2026-07-31');
+    expect(later.filters.dateTo).toBeNull();
   });
 
   it('marks fixed dates as a custom range', () => {

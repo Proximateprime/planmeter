@@ -55,7 +55,7 @@ export function renderProfiles(): HTMLElement {
         <a href="${routeHref('skill')}">agent skill</a> reports that for you. A model needs
         ${MIN_PROFILE_SAMPLE} sessions on a task before it can be recommended, and the ranking
         favours models with more sessions, so a few lucky runs don't beat many good ones. Ties
-        go to the one that uses less of the limit.
+        go to the one that costs less per session, counted as its share of the plan's price.
       </p>
       <div class="checkbox-row">
         <input type="checkbox" id="profiles-example" ${showExample ? 'checked' : ''} />

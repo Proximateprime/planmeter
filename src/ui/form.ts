@@ -395,8 +395,26 @@ export function renderForm(): HTMLElement {
     const cleared = menus
       .filter(([sel, value]) => value !== '' && section.querySelector<HTMLSelectElement>(sel)!.value !== value)
       .map(([, value, name]) => `${name} "${value}"`);
-    if (cleared.length > 0) {
-      setStatus(`Filled in, but these weren't options, so they're blank: ${cleared.join(', ')}. Pick them on the form, then press Save session.`, 'error');
+    // A number box can't hold text like "about 2 hours", so the browser leaves it empty.
+    const numbers: [string, string, string][] = [
+      ['#input-filesChanged', d.filesChanged, 'files changed'],
+      ['#input-linesChanged', d.linesChanged, 'lines changed'],
+      ['#input-agentHours', d.agentHours, 'agent hours'],
+      ['#input-prs', d.prs, 'PRs'],
+      ['#input-retriesMinutes', d.retriesMinutes, 'retry minutes'],
+      ['#input-parallelSessions', d.parallelSessions, 'parallel sessions'],
+      ['#input-limitPct', d.limitPct, '% of limit'],
+      ['#input-priceUsd', d.priceUsd, 'price'],
+      ['#input-timeToLimitValue', d.timeToLimitValue, 'time to the limit'],
+    ];
+    const blankedNumbers = numbers
+      .filter(([sel, value]) => value.trim() !== '' && section.querySelector<HTMLInputElement>(sel)!.value === '')
+      .map(([, value, name]) => `${name} "${value}"`);
+    if (cleared.length > 0 || blankedNumbers.length > 0) {
+      const parts: string[] = [];
+      if (cleared.length > 0) parts.push(`these weren't options, so they're blank: ${cleared.join(', ')}`);
+      if (blankedNumbers.length > 0) parts.push(`these weren't plain numbers, so they're blank: ${blankedNumbers.join(', ')}`);
+      setStatus(`Filled in, but ${parts.join('; and ')}. Fill them in on the form, then press Save session.`, 'error');
     } else {
       setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
     }

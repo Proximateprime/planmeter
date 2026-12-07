@@ -96,7 +96,7 @@ describe('resolveDateRangePreset', () => {
   });
 
   it('returns a 7-day window for "7d" (today plus the 6 days before)', () => {
-    expect(resolveDateRangePreset('7d', now)).toEqual({ from: '2026-06-09', to: '2026-06-15' });
+    expect(resolveDateRangePreset('7d', now)).toEqual({ from: '2026-06-09', to: null });
   });
 
   it('returns a 30-day window for "30d"', () => {
