@@ -515,6 +515,7 @@ export function renderCompare(): HTMLElement {
       });
     } else {
       wrap.innerHTML = `
+        <span class="visually-hidden">Loading sessions…</span>
         <div class="skeleton-row"></div>
         <div class="skeleton-row"></div>
         <div class="skeleton-row" style="width: 60%;"></div>

@@ -7,8 +7,7 @@ import type { UsageLog } from '../lib/types';
 import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
 import { currentRouteQuery, replaceRouteQuery } from './router';
-import { escapeHtml } from '../lib/safe-dom';
-import { friendlyLoadError } from '../lib/load-error';
+import { errorCard, loadingCard } from './data-loader';
 
 interface VsLocalState {
   logs: UsageLog[] | null;
@@ -108,24 +107,18 @@ export function renderVs(): HTMLElement {
     section.appendChild(picker);
 
     if (state.logs === null && !state.showExample) {
-      const loading = document.createElement('div');
-      loading.className = 'card';
-      loading.setAttribute('role', 'status');
-      loading.innerHTML = `<div class="skeleton-row"></div><div class="skeleton-row" style="width: 60%;"></div>`;
-      section.appendChild(loading);
+      section.appendChild(loadingCard());
       return;
     }
 
     if (state.loadError && !state.showExample) {
-      const errorBox = document.createElement('div');
-      errorBox.className = 'card status-banner error';
-      errorBox.innerHTML = `<p>${escapeHtml(friendlyLoadError(state.loadError))}</p><button class="btn primary" id="vs-retry" type="button">Retry</button>`;
-      section.appendChild(errorBox);
-      errorBox.querySelector('#vs-retry')!.addEventListener('click', () => {
-        fetchUsageLogs()
-          .then((logs) => setState({ logs, loadError: null }))
-          .catch((err: unknown) => setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) }));
-      });
+      section.appendChild(
+        errorCard(state.loadError, () => {
+          fetchUsageLogs()
+            .then((logs) => setState({ logs, loadError: null }))
+            .catch((err: unknown) => setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) }));
+        }),
+      );
     }
 
     const result = computeHeadHead();

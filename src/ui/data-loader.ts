@@ -19,7 +19,7 @@ export function loadingCard(): HTMLElement {
   const card = document.createElement('div');
   card.className = 'card';
   card.setAttribute('role', 'status');
-  card.innerHTML = `<div class="skeleton-row"></div><div class="skeleton-row" style="width: 60%;"></div>`;
+  card.innerHTML = `<span class="visually-hidden">Loading sessions…</span><div class="skeleton-row"></div><div class="skeleton-row" style="width: 60%;"></div>`;
   return card;
 }
 
@@ -27,7 +27,13 @@ export function errorCard(error: string, retry: () => void): HTMLElement {
   const card = document.createElement('div');
   card.className = 'card status-banner error';
   card.innerHTML = `<p>${escapeHtml(friendlyLoadError(error))}</p><button class="btn primary" type="button">Retry</button>`;
-  card.querySelector('button')!.addEventListener('click', retry);
+  const button = card.querySelector('button')!;
+  button.addEventListener('click', () => {
+    // Show that something is happening; the page re-renders when the load finishes.
+    button.disabled = true;
+    button.textContent = 'Trying again…';
+    retry();
+  });
   return card;
 }
 
