@@ -313,6 +313,10 @@ export function renderCompare(): HTMLElement {
         'Model',
       );
       modelField.appendChild(modelChips.el);
+      const modelHint = document.createElement('p');
+      modelHint.className = 'hint';
+      modelHint.textContent = 'None selected = all models.';
+      modelField.appendChild(modelHint);
       panel.appendChild(modelField);
     }
 

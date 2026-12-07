@@ -94,3 +94,22 @@ describe('a damaged saved list', () => {
     expect(list.map((s) => s.id)).toEqual(['ok']);
   });
 });
+
+describe('personal-log when the browser refuses to store', () => {
+  it('reports false instead of pretending the change was saved', () => {
+    const storage = (globalThis as unknown as { localStorage: MemoryStorage }).localStorage;
+    clearMySessions();
+    const realSet = storage.setItem;
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    try {
+      expect(addMySession('a', makeEntry(), 1)).toBe(false);
+      expect(removeMySession('a')).toBe(false);
+    } finally {
+      storage.setItem = realSet;
+    }
+    expect(addMySession('b', makeEntry(), 2)).toBe(true);
+    expect(getMySessions().map((s) => s.id)).toEqual(['b']);
+  });
+});

@@ -56,9 +56,14 @@ export function usageCsvRow(e: UsageLogInsert): string[] {
   ];
 }
 
-/** Starts a browser download of `text`. The URL is freed a moment later so the download isn't cut off. */
+/**
+ * Starts a browser download of `text`. The URL is freed a moment later so the download isn't cut off.
+ * A CSV starts with a byte-order mark, so Excel reads accents and dashes in notes as UTF-8
+ * instead of garbling them. Google Sheets and Numbers ignore it.
+ */
 export function downloadText(filename: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  const body = type.startsWith('text/csv') ? `\uFEFF${text}` : text;
+  const url = URL.createObjectURL(new Blob([body], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;

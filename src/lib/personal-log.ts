@@ -30,11 +30,14 @@ function readRaw(): MySession[] {
   }
 }
 
-function writeRaw(sessions: MySession[]): void {
+/** Saves the list. False when the browser wouldn't store it (storage full or turned off). */
+function writeRaw(sessions: MySession[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+    return true;
   } catch {
-    // localStorage unavailable (private mode, quota) — personal log is best-effort only.
+    // localStorage unavailable (private mode, quota). The callers tell the person.
+    return false;
   }
 }
 
@@ -44,21 +47,22 @@ export function getMySessions(): MySession[] {
 }
 
 /** Records a session the user just submitted, keyed by the row id the server assigned (if known). */
-export function addMySession(id: string, entry: UsageLogInsert, loggedAtMs: number): void {
+/** Each of these returns false when the browser wouldn't store the change. */
+export function addMySession(id: string, entry: UsageLogInsert, loggedAtMs: number): boolean {
   const sessions = readRaw();
   sessions.push({ id, loggedAtMs, entry });
-  writeRaw(sessions);
+  return writeRaw(sessions);
 }
 
-export function removeMySession(id: string): void {
-  writeRaw(readRaw().filter((s) => s.id !== id));
+export function removeMySession(id: string): boolean {
+  return writeRaw(readRaw().filter((s) => s.id !== id));
 }
 
-export function clearMySessions(): void {
-  writeRaw([]);
+export function clearMySessions(): boolean {
+  return writeRaw([]);
 }
 
 /** Adds sessions read from an export file (the caller has already dropped duplicates). */
-export function importMySessions(sessions: MySession[]): void {
-  writeRaw([...readRaw(), ...sessions]);
+export function importMySessions(sessions: MySession[]): boolean {
+  return writeRaw([...readRaw(), ...sessions]);
 }

@@ -516,12 +516,14 @@ export function renderForm(): HTMLElement {
     };
   }
 
-  function showSuccessState(): void {
+  function showSuccessState(keptHere: boolean): void {
     section.innerHTML = `<div class="card"></div>`;
     section.querySelector('.card')!.innerHTML = `
       <h2 tabindex="-1">Saved</h2>
       <div class="status-banner success">
-        Your session is in. It shows up in the comparison right away, and on My usage in this browser.
+        ${keptHere
+          ? 'Your session is in. It shows up in the comparison right away, and on My usage in this browser.'
+          : 'Your session is in, and it shows up in the comparison. This browser wouldn\'t store a copy (its storage is full or turned off), so it won\'t be on My usage.'}
       </div>
       <div class="cta-row" style="margin-top: 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
         <button class="btn primary" id="log-another-btn" type="button">Log another</button>
@@ -549,7 +551,7 @@ export function renderForm(): HTMLElement {
 
     // Bots: pretend success, do nothing else.
     if (isHoneypotTriggered(honeypotValue)) {
-      showSuccessState();
+      showSuccessState(true);
       return;
     }
 
@@ -585,8 +587,8 @@ export function renderForm(): HTMLElement {
         submitBtn.disabled = false;
         if (res.ok) {
           recordSubmissionTimestamp(submittedAt);
-          if (result.value) addMySession(res.id ?? `local-${submittedAt}`, result.value, submittedAt);
-          showSuccessState();
+          const keptHere = result.value ? addMySession(res.id ?? `local-${submittedAt}`, result.value, submittedAt) : false;
+          showSuccessState(keptHere);
         } else if (res.rateLimited) {
           setStatus(res.errorMessage ?? 'Rate limited.', 'info');
         } else {

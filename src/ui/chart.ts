@@ -61,8 +61,8 @@ export function renderBarChart(data: BarDatum[], valueFormatter: (v: number) => 
       width: String(barWidth),
       height: String(rowHeight - 10),
       rx: '3',
-      fill: d.lowSample ? 'currentColor' : 'var(--brand, #0e7c66)',
-      opacity: d.lowSample ? '0.45' : '0.9',
+      // Colour goes in style, because var() isn't reliable in an SVG fill attribute.
+      style: d.lowSample ? 'fill: currentColor; opacity: 0.45' : 'fill: var(--brand, #0e7c66); opacity: 0.9',
     });
     const barTitle = document.createElementNS(SVG_NS, 'title');
     barTitle.textContent = `${d.label}: ${valueFormatter(d.value)}${d.lowSample ? ' (low sample)' : ''}`;
