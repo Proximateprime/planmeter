@@ -49,7 +49,9 @@ export function exampleBanner(): HTMLElement {
 export function nowFor(logs: UsageLog[], isExample: boolean): Date {
   if (!isExample || logs.length === 0) return new Date();
   const newest = logs.reduce((max, l) => (l.work_date > max ? l.work_date : max), logs[0].work_date);
-  return new Date(`${newest}T12:00:00Z`);
+  // Local noon, so the local calendar day is that date in every time zone.
+  const [y, m, d] = newest.split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
 }
 
 /**

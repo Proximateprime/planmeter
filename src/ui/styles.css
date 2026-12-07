@@ -1223,7 +1223,12 @@ main:focus {
 
 /* Phones: every button keeps a 40px tap target, small ones and the header button included. */
 @media (max-width: 860px) {
-  .nav-cta,
+  .nav-cta {
+    min-height: 40px;
+  }
+}
+/* Up to the width where filters fold away, so the Show filters button is covered too. */
+@media (max-width: 959px) {
   .btn-small {
     min-height: 40px;
   }

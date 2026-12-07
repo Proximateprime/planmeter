@@ -177,7 +177,7 @@ const DURATION_TARGET: Partial<Record<keyof UsageLogDraft, DurationUnit>> = {
 };
 
 /** Block keys are always lowercase snake_case; anything else after a gap is chat. */
-const BLOCK_KEY_RE = /^[a-z_]+$/;
+const BLOCK_KEY_RE = /^[a-z_%]+$/;
 
 /** Finds the PLANMETER v1 block in pasted text (fences and surrounding chat are ignored). */
 /** Other words for a task type, so "Bug fix" or "documentation" still reads. */
@@ -222,6 +222,11 @@ const KEY_ALIASES: Record<string, string> = {
   retries: 'retries_minutes',
 };
 
+/** Reads an alias map without picking up Object.prototype names like "constructor". */
+function alias(map: Record<string, string>, key: string): string {
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : key;
+}
+
 /**
  * Undoes the markdown a chat app or agent wraps around the block when it's copied raw:
  * **bold**, `code`, # headings and table rows ("| plan | claude_pro |"). Returns null
@@ -239,13 +244,23 @@ function unwrapMarkdown(raw: string): string | null {
       line = `${k}: ${rest.join(' | ')}`;
     }
   }
-  return line
-    .replace(/^#{1,6}\s+/, '')
-    .replace(/\*\*/g, '')
-    .replace(/`/g, '')
-    .replace(/^(?:\*|__)([^*]+?)(?:\*|__)(\s*[:=])/, '$1$2') // *plan*: or __plan__:
-    .replace(/^\*(?=\S)|(?<=\S)\*$/g, '')
-    .trim();
+  line = line.replace(/^#{1,6}\s+/, '');
+  const wholeCode = /^`([^`]+)`$/.exec(line);
+  if (wholeCode) line = wholeCode[1].trim();
+  // Markdown is taken off the key ("**plan**:", "`plan`:", "*plan*:", "__plan__:",
+  // "**plan:**") and off a value wrapped as a whole, but left inside a value, so a
+  // note like "ran `npm test`, **all** pass" is kept as the agent wrote it.
+  const kv = /^([*_`]*[A-Za-z_%][A-Za-z_ %]*?[*_`]*\s*[:=][*`]*)(.*)$/.exec(line);
+  if (!kv) return line.replace(/\*\*|`/g, '').replace(/^\*(?=\S)|(?<=\S)\*$/g, '').trim();
+  const key = kv[1]
+    .replace(/\*\*|`/g, '')
+    .replace(/^(?:\*|__)/, '')
+    .replace(/(?:\*|__)(\s*[:=])/, '$1')
+    .replace(/([:=])\*$/, '$1');
+  let value = kv[2].trim();
+  const wrapped = /^(\*\*|`)(.+)\1$/.exec(value);
+  if (wrapped) value = wrapped[2].trim();
+  return `${key} ${value}`.trim();
 }
 
 /** 12/07/2026 or 2026/12/07 as YYYY-MM-DD, when which part is the month is clear. */
@@ -272,18 +287,49 @@ function normalizeSlashDate(raw: string): string {
  * block's own lines, or returns null when the text holds no such object.
  */
 function jsonAsBlock(text: string): string | null {
-  const open = text.indexOf('{');
-  const close = text.lastIndexOf('}');
-  if (open === -1 || close <= open) return null;
-  let obj: unknown;
-  try {
-    obj = JSON.parse(text.slice(open, close + 1));
-  } catch {
-    return null;
+  for (const candidate of jsonCandidates(text)) {
+    let obj: unknown;
+    try {
+      obj = JSON.parse(candidate);
+    } catch {
+      continue;
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+    // limitPct, taskType and workDate read as limit_pct, task_type and work_date.
+    const entries = Object.entries(obj as Record<string, unknown>).map(
+      ([k, v]) => [k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase(), v] as const,
+    );
+    if (!entries.some(([k, v]) => k === 'plan' && typeof v === 'string')) continue;
+    return blockFromEntries(entries);
   }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
-  const entries = Object.entries(obj as Record<string, unknown>);
-  if (!entries.some(([k]) => k.toLowerCase() === 'plan')) return null;
+  return null;
+}
+
+/** The contents of ```json fences first, then every balanced {...} in the text. */
+function jsonCandidates(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/```(?:json)?\s*\n([\s\S]*?)```/gi)) out.push(m[1].trim());
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== '{') continue;
+    let depth = 0;
+    let inString = false;
+    for (let j = i; j < text.length; j++) {
+      const c = text[j];
+      if (inString) {
+        if (c === '\\') j++;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) {
+        out.push(text.slice(i, j + 1));
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function blockFromEntries(entries: (readonly [string, unknown])[]): string {
   const lines = entries
     .filter(([, v]) => v !== null && v !== undefined && typeof v !== 'object')
     .map(([k, v]) => `${k}: ${typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v).replace(/\n/g, ' ')}`);
@@ -308,7 +354,7 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
   let sawGap = false;
   let unlistedPlan: string | null = null;
   for (let i = start + 1; i < lines.length; i++) {
-    if (lines[i].trim().startsWith('```')) break;
+    if (lines[i].replace(/^[>\s]+/, '').startsWith('```')) break;
     const unwrapped = unwrapMarkdown(lines[i].trim().replace(/^>\s?/, '').replace(/^[-*+]\s+/, ''));
     if (unwrapped === null) continue; // a table's header or |---| row
     const line = unwrapped;
@@ -325,9 +371,10 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     }
     // After a blank line, a line that isn't in the block's own key format is the
     // agent's chat ("Note: I also..."), not part of the report.
-    if (sawGap && !(BLOCK_KEY_RE.test(match[1].trim()) && KNOWN_KEYS.has(match[1].trim()))) break;
+    const keyAsWritten = match[1].trim();
+    if (sawGap && !(BLOCK_KEY_RE.test(keyAsWritten) && KNOWN_KEYS.has(alias(KEY_ALIASES, keyAsWritten)))) break;
     const rawKey = match[1].trim().toLowerCase().replace(/\s+/g, '_');
-    const key = KEY_ALIASES[rawKey] ?? rawKey;
+    const key = alias(KEY_ALIASES, rawKey);
     const value = key === 'work_date' ? normalizeSlashDate(match[2]) : match[2].trim();
     if (!KNOWN_KEYS.has(key)) {
       issues.push(`Ignored an unknown line: ${key}.`);
@@ -387,8 +434,14 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     if (durationTarget) parsed = parseDuration(value, durationTarget);
     else if (numeric.includes(field)) parsed = stripNumber(value);
     else if (lowered.includes(field)) parsed = value.toLowerCase().replace(/[\s-]+/g, '_');
-    if (field === 'taskType') parsed = TASK_TYPE_ALIASES[parsed] ?? parsed;
+    if (field === 'taskType') parsed = alias(TASK_TYPE_ALIASES, parsed);
     (draft[field] as string) = parsed;
+  }
+
+  // "PlanMeter v1 report as JSON:" followed by a ```json block reads nothing above.
+  if (keys.length === 0) {
+    const asBlock = jsonAsBlock(text);
+    if (asBlock) return parseAgentEntry(asBlock, today);
   }
 
   if (draft.plan === 'other' && unlistedPlan) {

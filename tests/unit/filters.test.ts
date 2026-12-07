@@ -88,7 +88,8 @@ describe('filterLogs', () => {
 });
 
 describe('resolveDateRangePreset', () => {
-  const now = new Date('2026-06-15T12:00:00Z');
+  // Local noon, so the expected dates hold in every time zone.
+  const now = new Date(2026, 5, 15, 12);
 
   it('returns null bounds for "all"', () => {
     expect(resolveDateRangePreset('all', now)).toEqual({ from: null, to: null });

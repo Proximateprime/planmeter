@@ -1,3 +1,4 @@
+import { escapeHtml } from '../lib/safe-dom';
 import { PLANS, planLabel, type PlanId } from '../config/plans';
 import { generateExampleData } from '../lib/example-data';
 import { WORK_MEASURES, type WorkMeasure } from '../lib/leaderboard';
@@ -84,6 +85,20 @@ export function renderLimits(): HTMLElement {
     // Plans nobody has logged go on one line under the table, not a row of dashes each.
     const withData = trends.filter((t) => t.weeks.length > 0);
     const withoutData = trends.filter((t) => t.weeks.length === 0);
+    if (withData.length === 0 && logs.length > 0) {
+      // Sessions exist, just none this page can use: say why rather than "no sessions yet".
+      const measureName = WORK_MEASURES.find((m) => m.id === measure)?.label.toLowerCase() ?? 'this work measure';
+      const onlyOther = logs.every((l) => l.plan === 'other');
+      const card = document.createElement('div');
+      card.className = 'card empty-state';
+      card.innerHTML = onlyOther
+        ? `<h2>No listed plans logged yet</h2>
+        <p class="muted">Every session so far is under Other, and this page tracks the listed plans only.</p>`
+        : `<h2>No ${escapeHtml(measureName)} logged yet</h2>
+        <p class="muted">Sessions are logged, but none on a listed plan report ${escapeHtml(measureName)}. Pick another work measure above.</p>`;
+      section.appendChild(card);
+      return;
+    }
     if (withData.length === 0) {
       if (!data.error) {
         section.appendChild(
