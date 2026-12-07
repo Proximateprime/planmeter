@@ -48,6 +48,20 @@ describe('computeLimitTrend', () => {
     expect(t.change).toBeCloseTo(-0.5);
   });
 
+  it('reads a median of 0 before as data, not as missing', () => {
+    const noPrs = before.map((l) => ({ ...l, prs: 0 }));
+    const somePrs = recentSame.map((l) => ({ ...l, prs: 1 }));
+    const t = computeLimitTrend([...noPrs, ...somePrs], 'claude_max_5x', 'prs', NOW);
+    expect(t.verdict).toBe('looser');
+    expect(t.change).toBeNull();
+  });
+
+  it('decides on the whole percent shown, so -25% never reads as no change', () => {
+    const t = computeLimitTrend([...before, ...recentSame.map((l) => ({ ...l, lines_changed: 751 }))], 'claude_max_5x', 'lines_changed', NOW);
+    expect(Math.round(t.change! * 100)).toBe(-25);
+    expect(t.verdict).toBe('tighter');
+  });
+
   it('needs enough logs on both sides', () => {
     const t = computeLimitTrend([...before, ...recentSame.slice(0, 2)], 'claude_max_5x', 'lines_changed', NOW);
     expect(t.verdict).toBe('not_enough_data');

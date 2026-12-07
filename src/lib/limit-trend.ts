@@ -86,9 +86,17 @@ export function computeLimitTrend(logs: UsageLog[], plan: PlanId, measure: WorkM
 
   let change: number | null = null;
   let verdict: TrendVerdict = 'not_enough_data';
-  if (recent.n >= MIN_TREND_SAMPLE && baseline.n >= MIN_TREND_SAMPLE && recent.median !== null && baseline.median) {
-    change = recent.median / baseline.median - 1;
-    verdict = change <= -CHANGE_THRESHOLD ? 'tighter' : change >= CHANGE_THRESHOLD ? 'looser' : 'steady';
+  if (recent.n >= MIN_TREND_SAMPLE && baseline.n >= MIN_TREND_SAMPLE && recent.median !== null && baseline.median !== null) {
+    if (baseline.median === 0) {
+      // A median of 0 (most sessions merged no PR) is data, not a gap; a % change from 0 has no size.
+      verdict = recent.median > 0 ? 'looser' : 'steady';
+    } else {
+      change = recent.median / baseline.median - 1;
+      // Decide on the whole percent the page shows, so "-25%" never sits next to "No clear change".
+      const pct = Math.round(change * 100);
+      const cut = Math.round(CHANGE_THRESHOLD * 100);
+      verdict = pct <= -cut ? 'tighter' : pct >= cut ? 'looser' : 'steady';
+    }
   }
   return { plan, weeks, recent, baseline, change, verdict };
 }

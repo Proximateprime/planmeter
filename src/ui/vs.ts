@@ -285,11 +285,20 @@ export function renderVs(): HTMLElement {
     const a = result.a.medianWorkPerDollar;
     const b = result.b.medianWorkPerDollar;
     const measureLabel = workMeasureInSentence(state.measure);
-    if (a === null || b === null || a <= 0 || b <= 0) return p;
+    if (a === null || b === null) return p;
     const [winner, loser, hi, lo] = a >= b ? [state.a, state.b, a, b] : [state.b, state.a, b, a];
-    const ratio = hi / lo;
     const strong = document.createElement('strong');
     strong.textContent = planLabel(winner);
+    if (hi <= 0) {
+      p.append(`Too close to call: the median session on both plans logged no ${measureLabel}.`);
+      return p;
+    }
+    if (lo <= 0) {
+      // A median of 0 (most sessions merged no PR) is a real result, but a ratio to 0 has no size.
+      p.append(strong, ` gets more ${measureLabel} per dollar. The median session on ${planLabel(loser)} logged none.`);
+      return p;
+    }
+    const ratio = hi / lo;
     if (ratio < 1.1) {
       p.append(`Too close to call: both get about the same ${measureLabel} per dollar.`);
     } else {
