@@ -213,10 +213,13 @@ export function renderMine(): HTMLElement {
       return;
     }
 
-    for (const summary of summarizeMyUsage(list, TASK_LABELS)) {
+    const summaries = summarizeMyUsage(list, TASK_LABELS);
+    for (const summary of summaries) {
       section.appendChild(renderSummaryCard(summary));
     }
-    section.appendChild(renderListCard(list));
+    // Custom plans are grouped ignoring case; show the list with the same name as the cards.
+    const otherNames = new Map(summaries.filter((s) => s.plan === 'other').map((s) => [s.planName.trim().toLowerCase(), s.planName]));
+    section.appendChild(renderListCard(list, otherNames));
   }
 
   function groupTable(title: string, groups: UsageGroup[], note: string, rowHeader: string): string {
@@ -278,7 +281,7 @@ export function renderMine(): HTMLElement {
     return card;
   }
 
-  function renderListCard(list: MySession[]): HTMLElement {
+  function renderListCard(list: MySession[], otherNames: Map<string, string> = new Map()): HTMLElement {
     const card = document.createElement('div');
     card.className = 'card';
     // Newest work first, and the most recently saved first within a day.
@@ -290,7 +293,7 @@ export function renderMine(): HTMLElement {
       .map(
         (s) => `<tr>
           <td>${escapeHtml(formatShortDate(s.entry.work_date))}</td>
-          <td>${escapeHtml(s.entry.plan === 'other' && s.entry.plan_other ? s.entry.plan_other : planLabel(s.entry.plan))}</td>
+          <td>${escapeHtml(s.entry.plan === 'other' && s.entry.plan_other ? otherNames.get(s.entry.plan_other.trim().toLowerCase()) ?? s.entry.plan_other : planLabel(s.entry.plan))}</td>
           <td>${escapeHtml(TASK_LABELS[s.entry.task_type] ?? s.entry.task_type)}</td>
           <td>${escapeHtml(s.entry.model ?? '')}</td>
           <td class="num">${pctText(Number(s.entry.limit_pct))} <span class="muted">${escapeHtml(windowLabel(s.entry.limit_window))}</span></td>
