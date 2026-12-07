@@ -64,6 +64,15 @@ export function renderAbout(): HTMLElement {
         data.
       </p>
 
+      <h3>My usage</h3>
+      <p>
+        <a href="${routeHref('mine')}">My usage</a> uses only the sessions saved in your own
+        browser. For each plan and window it takes the median % of the window one session used,
+        and divides 100 by it, rounded down, for "about how many sessions fit". With fewer than 3
+        sessions in a group it's marked rough. It counts a session as one sitting, so if your
+        sessions vary a lot in size, read it as a ballpark.
+      </p>
+
       <h3>Limitations</h3>
       <ul>
         <li>All data is <strong>self-reported</strong> on the honor system &mdash; there's no

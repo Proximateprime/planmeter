@@ -1,3 +1,5 @@
+import { routeHref } from './router';
+
 export function renderPrivacy(): HTMLElement {
   const section = document.createElement('section');
   section.className = 'container';
@@ -43,9 +45,9 @@ export function renderPrivacy(): HTMLElement {
 
       <h3>Deleting your data</h3>
       <p>
-        There are no accounts, so there's nothing tied to you to delete automatically. Local-only
-        "My sessions" live in your browser's storage and you can clear them any time from the
-        compare view. If you want a specific submitted log removed from the public database,
+        There are no accounts, so there's nothing tied to you to delete automatically. The copy of
+        your own sessions lives in your browser's storage, and you can remove any of them from
+        <a href="${routeHref('mine')}">My usage</a>. If you want a specific submitted log removed from the public database,
         use the feedback form with enough detail to find it (date, plan, and task type) and
         I'll take care of it.
       </p>

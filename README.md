@@ -40,8 +40,11 @@ It adds the optional `outcome` and `bug_type` columns. Entries without them stil
 3. **Head to head** (`/#/vs?a=<plan>&b=<plan>`): pick two plans, see medians side by side — work
    per $, % of limit by task type, median time-to-limit — with sample sizes and a plain-English
    "not enough logs yet" line below n = 5. Shareable URL.
-4. **My sessions**: entries you submit are remembered locally (ids + your own copy) so you can see
-   your own history and delete them — still no accounts.
+4. **My usage** (`/#/mine`): built only from the sessions you saved in this browser. It shows
+   about how many sessions like yours fit in one limit window, which task types and models use
+   the most, and every session you've logged. Download your sessions as a JSON file and load it
+   in another browser. Remove takes an entry off your own list (with Undo); it stays in the
+   shared comparison. Still no accounts.
 5. **How it works** (`/#/about`): the full methodology. **Privacy** (`/#/privacy`): what's stored
    and who can see it.
 
