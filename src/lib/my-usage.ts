@@ -101,7 +101,8 @@ export function summarizeMyUsage(sessions: MySession[], taskLabels: Record<strin
       .sort((a, b) => (a.medianPct ?? Infinity) - (b.medianPct ?? Infinity));
 
     let heaviestTask: PlanWindowSummary['heaviestTask'] = null;
-    const withPct = byTask.filter((g) => g.medianPct !== null);
+    // Only task types with enough sessions, so one odd session doesn't become advice.
+    const withPct = byTask.filter((g) => g.medianPct !== null && !g.rough);
     if (withPct.length >= 2) {
       const heavy = withPct[0];
       const light = withPct[withPct.length - 1];

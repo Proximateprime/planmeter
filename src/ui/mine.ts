@@ -18,6 +18,11 @@ import { todayLocalDateString, formatShortDate } from '../lib/local-date';
 
 const TASK_LABELS: Record<string, string> = Object.fromEntries(TASK_TYPES.map((t) => [t.id, t.label]));
 const windowLabel = (id: string) => (LIMIT_WINDOWS.find((w) => w.id === id)?.label ?? id).toLowerCase();
+/** The window as a noun for "fit in one ...": "5-hour window", "weekly window". */
+const windowNoun = (id: string) => {
+  const label = windowLabel(id);
+  return label.endsWith('window') ? label : `${label} window`;
+};
 
 function pctText(v: number | null): string {
   if (v === null) return '—';
@@ -30,9 +35,15 @@ function fitText(g: UsageGroup): string {
 }
 
 function exampleSessions(): MySession[] {
-  return generateExampleData(60)
-    .filter((l) => l.plan === 'claude_max_20x' || l.plan === 'chatgpt_pro')
-    .slice(0, 24)
+  // One person's log: two plans, each always measured against the same window, so
+  // every card has enough sessions to show real estimates rather than rough guesses.
+  return generateExampleData(600)
+    .filter(
+      (l) =>
+        (l.plan === 'claude_max_20x' && l.limit_window === '5h') ||
+        (l.plan === 'chatgpt_pro' && l.limit_window === 'weekly'),
+    )
+    .slice(0, 30)
     .map((l, i) => {
       const { id: _id, created_at: _created, ...entry } = l;
       return { id: `example-${i}`, loggedAtMs: Date.now() - i * 3600_000, entry };
@@ -203,7 +214,7 @@ export function renderMine(): HTMLElement {
     const headline =
       o.sessionsPerWindow === null
         ? 'Not enough to estimate yet.'
-        : `About <strong>${o.sessionsPerWindow}</strong> session${o.sessionsPerWindow === 1 ? '' : 's'} like yours fit in one ${escapeHtml(windowLabel(s.limitWindow))}.`;
+        : `About <strong>${o.sessionsPerWindow}</strong> session${o.sessionsPerWindow === 1 ? '' : 's'} like yours fit in one ${escapeHtml(windowNoun(s.limitWindow))}.`;
     const tips: string[] = [];
     if (s.heaviestTask && s.heaviestTask.timesLightest && s.heaviestTask.timesLightest >= 1.5) {
       tips.push(
@@ -223,7 +234,7 @@ export function renderMine(): HTMLElement {
       <div class="mine-stats">
         <div class="stat"><span class="stat-value">${pctText(o.medianPct)}</span><span class="stat-label">of the window per session (median)</span></div>
         <div class="stat"><span class="stat-value">${o.sessionsPerWindow ?? '—'}</span><span class="stat-label">sessions fit in a window</span></div>
-        <div class="stat"><span class="stat-value">${o.n}</span><span class="stat-label">sessions logged</span></div>
+        <div class="stat"><span class="stat-value">${o.n}</span><span class="stat-label">session${o.n === 1 ? '' : 's'} logged</span></div>
       </div>
       <p class="mine-headline">${headline}${o.rough ? ` <span class="muted">A rough guess until you've logged ${MIN_PERSONAL_SAMPLE}.</span>` : ''}</p>
       ${tips.length ? `<ul class="mine-tips">${tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
@@ -236,7 +247,11 @@ export function renderMine(): HTMLElement {
   function renderListCard(list: MySession[]): HTMLElement {
     const card = document.createElement('div');
     card.className = 'card';
-    const rows = list
+    // Newest work first, and the most recently saved first within a day.
+    const sorted = [...list].sort((a, b) =>
+      a.entry.work_date === b.entry.work_date ? b.loggedAtMs - a.loggedAtMs : a.entry.work_date < b.entry.work_date ? 1 : -1,
+    );
+    const rows = sorted
       .slice(0, 100)
       .map(
         (s) => `<tr>
