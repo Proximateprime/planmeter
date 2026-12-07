@@ -324,6 +324,9 @@ export function renderCompare(): HTMLElement {
     const windowField = document.createElement('div');
     windowField.className = 'field';
     windowField.innerHTML = `<label>Limit window</label>`;
+    // Screen readers announce the group's name with each box, so "Weekly" isn't heard alone.
+    windowField.setAttribute('role', 'group');
+    windowField.setAttribute('aria-label', 'Limit window');
     for (const w of LIMIT_WINDOWS) {
       const row = document.createElement('div');
       row.className = 'checkbox-row';
@@ -406,6 +409,8 @@ export function renderCompare(): HTMLElement {
     columnsField.innerHTML = `<label>Columns to show</label>`;
     const columnsGroup = document.createElement('div');
     columnsGroup.className = 'chip-group';
+    columnsGroup.setAttribute('role', 'group');
+    columnsGroup.setAttribute('aria-label', 'Columns to show');
     for (const col of ALL_COLUMN_IDS) {
       const labelEl = document.createElement('label');
       labelEl.className = 'chip';
