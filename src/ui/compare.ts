@@ -78,7 +78,7 @@ function formatNumber(value: number): string {
 
 function metricLabel(measure: WorkMeasure, basis: MetricBasis): string {
   const measureLabel = WORK_MEASURES.find((m) => m.id === measure)!.label;
-  return basis === 'perDollar' ? `${measureLabel} per $` : `${measureLabel} (raw)`;
+  return basis === 'perDollar' ? `${measureLabel} per $` : `${measureLabel} per 1% of a month's limit`;
 }
 
 function loadLocalState(): Partial<CompareState> | null {
@@ -343,7 +343,7 @@ export function renderCompare(): HTMLElement {
       <label for="filter-basis">Compare by</label>
       <select id="filter-basis">
         <option value="perDollar">Work per $ (monthly)</option>
-        <option value="perPctLimit">Raw numbers</option>
+        <option value="perPctLimit">Work per 1% of the limit</option>
       </select>
     `;
     panel.appendChild(basisField);

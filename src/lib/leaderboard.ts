@@ -1,5 +1,5 @@
 import type { PlanId } from '../config/plans';
-import { workPerDollar, workPerPctLimit } from './normalize';
+import { monthlyEquivalentPct, workPerDollar, workPerPctLimit } from './normalize';
 import { iqr, median, tukeyOutliersLogScale, type Iqr } from './stats';
 import type { UsageLog } from './types';
 
@@ -23,12 +23,18 @@ export function measureValue(log: UsageLog, measure: WorkMeasure): number | null
   return log[measure];
 }
 
-/** The normalized metric value (per-dollar or per-1%-of-limit) for one log, or null if undefined/excluded (e.g. price 0). */
+/**
+ * The normalized metric value for one log, or null if undefined/excluded (e.g. price 0).
+ * perDollar: work per dollar of a month's subscription.
+ * perPctLimit: work per 1% of a month's worth of limit. 1% of a 5-hour window is a far
+ * smaller slice than 1% of a monthly limit, so the window's % is first turned into its
+ * monthly equivalent; otherwise plans with different windows can't be compared.
+ */
 export function metricValue(log: UsageLog, measure: WorkMeasure, basis: MetricBasis): number | null {
   const work = measureValue(log, measure);
   if (work === null) return null;
   if (basis === 'perDollar') return workPerDollar(work, log.price_usd, log.limit_pct, log.limit_window);
-  return workPerPctLimit(work, log.limit_pct);
+  return workPerPctLimit(work, monthlyEquivalentPct(log.limit_pct, log.limit_window));
 }
 
 export interface EntryMetric {

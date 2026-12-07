@@ -47,6 +47,11 @@ export function renderAbout(): HTMLElement {
         Entries with a price of $0 are excluded from per-dollar stats since the ratio is
         undefined.
       </p>
+      <p>
+        The other way to compare, <strong>work per 1% of the limit</strong>, leaves price out:
+        <code>work / monthly-equivalent %</code>. It answers "how much gets done for the same
+        slice of a month's limit", and it is the same number the Limit changes page tracks.
+      </p>
 
       <h3>How long a limit lasts</h3>
       <p>
