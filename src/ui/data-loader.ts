@@ -2,6 +2,7 @@ import { fetchUsageLogs } from '../lib/api';
 import { friendlyLoadError } from '../lib/load-error';
 import { escapeHtml } from '../lib/safe-dom';
 import type { UsageLog } from '../lib/types';
+import { routeHref } from './router';
 
 /** Loading, error and example-data handling shared by the profiles and limits pages. */
 export interface LoadedData {
@@ -49,4 +50,28 @@ export function nowFor(logs: UsageLog[], isExample: boolean): Date {
   if (!isExample || logs.length === 0) return new Date();
   const newest = logs.reduce((max, l) => (l.work_date > max ? l.work_date : max), logs[0].work_date);
   return new Date(`${newest}T12:00:00Z`);
+}
+
+/**
+ * Shown when nobody has logged a session yet: what this page will show, how to get
+ * there, and a way to see it filled in with example data now.
+ */
+export function noSessionsCard(whatItShows: string, onExample: () => void): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'card empty-state';
+  card.innerHTML = `
+    <h2>No sessions logged yet</h2>
+    <p class="muted">${escapeHtml(whatItShows)}</p>
+    <ol class="get-started">
+      <li><a href="${routeHref('skill')}">Give your agent the PlanMeter skill</a> (one file)</li>
+      <li>After a session, it prints a short report</li>
+      <li>Paste it on Log a session and press Save</li>
+    </ol>
+    <div class="cta-row" style="justify-content:center;">
+      <a class="btn primary" href="${routeHref('log')}">Log a session</a>
+      <button class="btn" type="button">Show example data (fake, for layout only)</button>
+    </div>
+  `;
+  card.querySelector('button')!.addEventListener('click', onExample);
+  return card;
 }

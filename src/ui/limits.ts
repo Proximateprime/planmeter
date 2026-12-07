@@ -1,8 +1,8 @@
 import { PLANS, planLabel, type PlanId } from '../config/plans';
 import { generateExampleData } from '../lib/example-data';
 import { WORK_MEASURES, type WorkMeasure } from '../lib/leaderboard';
-import { computeLimitTrend, RECENT_DAYS, VERDICT_TEXT, type LimitTrend } from '../lib/limit-trend';
-import { errorCard, exampleBanner, loadingCard, loadLogs, nowFor, type LoadedData } from './data-loader';
+import { computeLimitTrend, MIN_TREND_SAMPLE, RECENT_DAYS, VERDICT_TEXT, type LimitTrend } from '../lib/limit-trend';
+import { errorCard, exampleBanner, loadingCard, loadLogs, noSessionsCard, nowFor, type LoadedData } from './data-loader';
 import { routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
 
@@ -81,18 +81,36 @@ export function renderLimits(): HTMLElement {
     const now = nowFor(logs, showExample);
     const trends = PLANS.filter((p) => p.id !== 'other').map((p) => computeLimitTrend(logs, p.id, measure, now));
 
-    const busiest = [...trends].sort((x, y) => y.recent.n + y.baseline.n - (x.recent.n + x.baseline.n))[0];
-    const trend = trends.find((t) => t.plan === detailPlan) ?? busiest ?? trends[0];
+    // Plans nobody has logged go on one line under the table, not a row of dashes each.
+    const withData = trends.filter((t) => t.weeks.length > 0);
+    const withoutData = trends.filter((t) => t.weeks.length === 0);
+    if (withData.length === 0) {
+      if (!data.error) {
+        section.appendChild(
+          noSessionsCard(
+            `Once each plan has ${MIN_TREND_SAMPLE} sessions in the last ${RECENT_DAYS} days and ${MIN_TREND_SAMPLE} before that, this page shows whether its limit got tighter or looser.`,
+            () => {
+              showExample = true;
+              render();
+            },
+          ),
+        );
+      }
+      return;
+    }
+
+    const busiest = [...withData].sort((x, y) => y.recent.n + y.baseline.n - (x.recent.n + x.baseline.n))[0];
+    const trend = withData.find((t) => t.plan === detailPlan) ?? busiest;
 
     const summary = document.createElement('div');
     summary.className = 'card';
     summary.innerHTML = `
-      <h3>Every plan</h3>
+      <h3>Plans with sessions</h3>
       <div class="table-scroll">
         <table>
           <thead><tr><th>Plan</th><th>Last ${RECENT_DAYS} days</th><th>Before</th><th>Change in work per 1%</th><th>Reading</th></tr></thead>
           <tbody>
-            ${trends
+            ${withData
               .map(
                 (t) => `<tr>
                   <td><button type="button" class="link-btn" data-plan="${t.plan}" aria-pressed="${t.plan === trend.plan}">${planLabel(t.plan)}</button></td>
@@ -106,6 +124,7 @@ export function renderLimits(): HTMLElement {
           </tbody>
         </table>
       </div>
+      ${withoutData.length ? `<p class="hint">No ${WORK_MEASURES.find((m) => m.id === measure)?.label.toLowerCase() ?? 'work'} logged yet for ${withoutData.map((t) => planLabel(t.plan)).join(', ')}.</p>` : ''}
       <p class="hint">Numbers are median work per 1% of a month's limit. Higher means more work for the same limit.</p>
     `;
     for (const btn of Array.from(summary.querySelectorAll<HTMLButtonElement>('[data-plan]'))) {

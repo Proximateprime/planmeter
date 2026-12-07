@@ -7,7 +7,7 @@ import type { UsageLog } from '../lib/types';
 import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
 import { currentRouteQuery, replaceRouteQuery } from './router';
-import { errorCard, loadingCard } from './data-loader';
+import { errorCard, loadingCard, noSessionsCard } from './data-loader';
 import { rebuildKeepingFocus } from './keep-focus';
 
 /** "Other" lumps every unlisted plan together, so it can't stand for one plan here. */
@@ -127,6 +127,17 @@ export function renderVs(): HTMLElement {
             .catch((err: unknown) => setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) }));
         }),
       );
+    }
+
+    // Nobody has logged anything yet: a table of dashes says less than this does.
+    if (!state.showExample && !state.loadError && sourceLogs().length === 0) {
+      section.appendChild(
+        noSessionsCard(
+          'Once two plans each have 5 sessions, this page puts their work per dollar and how long their limits last side by side.',
+          () => setState({ showExample: true }),
+        ),
+      );
+      return;
     }
 
     const result = computeHeadHead();
