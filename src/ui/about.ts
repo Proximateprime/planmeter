@@ -12,8 +12,9 @@ export function renderAbout(): HTMLElement {
         Work output is skewed &mdash; most sessions are modest, a few are huge (a greenfield
         scaffold, a marathon agent run). A mean gets dragged around by those few huge sessions;
         the <strong>median</strong> (the middle value when sorted) stays representative of what a
-        typical person actually gets. I also show the interquartile range (p25&ndash;p75) so you
-        can see the spread, not just the midpoint.
+        typical person actually gets. The leaderboard's <strong>typical range</strong> column shows
+        where the middle half of sessions falls (the 25th to 75th percentile, also called the
+        interquartile range), so you can see the spread, not just the midpoint.
       </p>
 
       <h3>Outlier detection</h3>
