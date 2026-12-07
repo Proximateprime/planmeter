@@ -132,10 +132,11 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-outcome">
             <label for="input-outcome">Did it get done? (optional)</label>
-            <select id="input-outcome" name="outcome">
+            <select id="input-outcome" name="outcome" aria-describedby="hint-outcome">
               <option value="">Not logged</option>
               ${OUTCOMES.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}
             </select>
+            <p class="hint" id="hint-outcome">Needed, with the model, for the Best model page.</p>
             <p class="error" id="error-outcome" hidden></p>
           </div>
           <div class="field" id="field-bugType" hidden>
@@ -152,10 +153,11 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-model">
             <label for="input-model">Model (optional)</label>
-            <input type="text" id="input-model" name="model" maxlength="60" list="model-suggestions" placeholder="e.g. Sonnet 4.5" />
+            <input type="text" id="input-model" name="model" maxlength="60" list="model-suggestions" placeholder="e.g. Sonnet 4.5" aria-describedby="hint-model" />
             <datalist id="model-suggestions">
               ${MODEL_SUGGESTIONS.map((m) => `<option value="${m}"></option>`).join('')}
             </datalist>
+            <p class="hint" id="hint-model">Needed, with whether it got done, for the Best model page.</p>
             <p class="error" id="error-model" hidden></p>
           </div>
           <div class="field" id="field-effort">
@@ -220,7 +222,7 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-limitPct">
             <label for="input-limitPct">% of limit used</label>
-            <p class="hint" id="hint-limitPct">How far this session moved your plan's usage meter, for the limit window you pick.</p>
+            <p class="hint" id="hint-limitPct">How far this session moved your plan's usage meter. If your plan shows more than one meter, log the one that moved most and pick its window.</p>
             <input type="number" id="input-limitPct" name="limitPct" min="0.01" max="100" step="0.01" inputmode="decimal" aria-describedby="hint-limitPct" />
             <p class="error" id="error-limitPct" hidden></p>
           </div>
@@ -321,12 +323,17 @@ export function renderForm(): HTMLElement {
     priceTouchedByUser = true;
   });
 
+  const priceHint = form.querySelector<HTMLElement>('#hint-priceUsd')!;
   function applyPlanDefaults(): void {
     const info = PLAN_BY_ID[planSelect.value as keyof typeof PLAN_BY_ID];
     planOtherField.hidden = planSelect.value !== 'other';
     if (!priceTouchedByUser) {
       priceInput.value = info?.defaultPriceUsd != null ? String(info.defaultPriceUsd) : '';
     }
+    priceHint.textContent =
+      !info || info.defaultPriceUsd != null
+        ? "Filled in with the plan's list price. Change it if you pay something different."
+        : 'No list price for this plan. Enter what you pay each month.';
   }
   planSelect.addEventListener('change', applyPlanDefaults);
   applyPlanDefaults();

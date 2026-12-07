@@ -88,7 +88,7 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
       <p>Not affiliated with Anthropic, OpenAI, Cursor, Cognition, xAI or GitHub. Self-reported data.</p>
       <nav class="footer-nav" aria-label="Footer">
         <a href="${routeHref('privacy')}">Privacy</a>
-        <button type="button" id="feedback-link" class="link-btn">What else do you need?</button>
+        <button type="button" id="feedback-link" class="link-btn">Feedback</button>
       </nav>
     </div>
   `;

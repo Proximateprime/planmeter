@@ -18,7 +18,7 @@ export function renderPrivacy(): HTMLElement {
         from your agent is read in your browser, and only the fields above are saved.
       </p>
       <p>
-        If you use the feedback form: your message, and your name/email only if you choose to
+        If you use the feedback form ("Feedback" at the bottom of every page): your message, and your name/email only if you choose to
         type them in.
       </p>
       <p>
@@ -48,7 +48,7 @@ export function renderPrivacy(): HTMLElement {
         There are no accounts, so there's nothing tied to you to delete automatically. The copy of
         your own sessions lives in your browser's storage, and you can remove any of them from
         <a href="${routeHref('mine')}">My usage</a>. If you want a specific submitted log removed from the public database,
-        use the feedback form with enough detail to find it (date, plan, and task type) and
+        use the feedback form ("Feedback" at the bottom of every page) with enough detail to find it (date, plan, and task type) and
         I'll take care of it.
       </p>
     </div>

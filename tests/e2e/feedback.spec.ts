@@ -6,7 +6,7 @@ test('feedback form success path', async ({ page }) => {
   const { inserts } = await mockAppFeedbackInsert(page);
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'What else do you need?' }).click();
+  await page.getByRole('button', { name: 'Feedback', exact: true }).click();
   await page.locator('#feedback-message').fill('Add a filter for parallel sessions.');
   await page.getByRole('button', { name: 'Send' }).click();
 
@@ -20,7 +20,7 @@ test('feedback form requires a message', async ({ page }) => {
   await mockAppFeedbackInsert(page);
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'What else do you need?' }).click();
+  await page.getByRole('button', { name: 'Feedback', exact: true }).click();
   await page.getByRole('button', { name: 'Send' }).click();
 
   await expect(page.locator('#feedback-error-message')).toBeVisible();
@@ -31,7 +31,7 @@ test('feedback form error path shows a retry-friendly message', async ({ page })
   await mockAppFeedbackInsert(page, { fail: true });
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'What else do you need?' }).click();
+  await page.getByRole('button', { name: 'Feedback', exact: true }).click();
   await page.locator('#feedback-message').fill('Something broke.');
   await page.getByRole('button', { name: 'Send' }).click();
 
@@ -43,7 +43,7 @@ test('feedback honeypot silently skips the real submission', async ({ page }) =>
   const { inserts } = await mockAppFeedbackInsert(page);
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'What else do you need?' }).click();
+  await page.getByRole('button', { name: 'Feedback', exact: true }).click();
   await page.locator('#feedback-message').fill('spam');
   await page.locator('#feedback-website').fill('http://spam.example.com');
   await page.getByRole('button', { name: 'Send' }).click();

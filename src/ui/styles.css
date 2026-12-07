@@ -262,13 +262,13 @@ h1.page-title {
 }
 
 .field .hint {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--muted);
   margin-top: 0.25rem;
 }
 
 .field .error {
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   color: var(--danger);
   margin-top: 0.3rem;
 }
@@ -312,6 +312,13 @@ textarea {
 .radio-row input {
   width: auto;
   margin-right: 0.35rem;
+}
+
+.radio-row label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  cursor: pointer;
 }
 
 .measures-grid {
