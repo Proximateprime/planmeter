@@ -25,7 +25,7 @@ export function renderLimits(): HTMLElement {
   let data: LoadedData = { logs: null, error: null };
   let showExample = false;
   let measure: WorkMeasure = 'lines_changed';
-  // Until someone picks a plan, show the one with the most recent data.
+  // Until someone picks a plan, show the one with the most sessions.
   let detailPlan: PlanId | null = null;
 
   const reload = () => loadLogs((d) => ((data = d), render()));
@@ -115,7 +115,6 @@ export function renderLimits(): HTMLElement {
       });
     }
     section.appendChild(summary);
-
 
     const detail = document.createElement('div');
     detail.className = 'card';

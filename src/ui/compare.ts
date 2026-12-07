@@ -638,7 +638,9 @@ export function renderCompare(): HTMLElement {
       p.append(
         gap
           ? ` That's ${gap}the next plan, ${planLabel(second.plan)} (${formatNumber(second.median!)}).`
-          : ` ${planLabel(second.plan)} is close behind (${formatNumber(second.median!)}).`,
+          : ratio === null
+            ? ` Next is ${planLabel(second.plan)} (${formatNumber(second.median!)}).`
+            : ` ${planLabel(second.plan)} is close behind (${formatNumber(second.median!)}).`,
       );
     }
     return p;
