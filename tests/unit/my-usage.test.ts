@@ -187,3 +187,25 @@ describe('import checks, second look', () => {
     expect(s.planName.trim()).not.toBe('');
   });
 });
+
+describe('cost per session and import counts', () => {
+  it('gives the median dollar cost of one session', async () => {
+    const { monthlyEquivalentPct } = await import('../../src/lib/normalize');
+    const [s] = summarizeMyUsage([session({ limit_window: 'weekly', limit_pct: 10 }), session({ limit_window: 'weekly', limit_pct: 10 })]);
+    expect(s.medianSessionCostUsd).toBeCloseTo((200 * monthlyEquivalentPct(10, 'weekly')) / 100, 2);
+  });
+
+  it('has no cost when no session has a price', () => {
+    const [s] = summarizeMyUsage([session({ price_usd: 0 })]);
+    expect(s.medianSessionCostUsd).toBeNull();
+  });
+
+  it('counts sessions already here apart from unreadable ones', () => {
+    const a = session();
+    const file = JSON.parse(exportMySessions([a]));
+    file.sessions.push({ id: 'broken' });
+    const result = parseMySessionsImport(JSON.stringify(file), [a]);
+    expect(result).toMatchObject({ duplicates: 1, unreadable: 1, skipped: 2 });
+    expect(result.sessions).toHaveLength(0);
+  });
+});

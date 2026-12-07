@@ -108,7 +108,8 @@ export function renderMine(): HTMLElement {
       <p class="muted">
         Built only from the sessions you've saved in this browser. It shows how many sessions
         like yours fit in one window, and which kind of work eats your limit fastest, so you
-        (or your agent) can plan around it.
+        (or your agent) can plan around it. To see how your plan compares with others on value,
+        open <a href="${routeHref('compare')}">Compare</a>.
       </p>
       <div class="cta-row">
         <a class="btn primary" href="${routeHref('log')}">Log a session</a>
@@ -176,11 +177,17 @@ export function renderMine(): HTMLElement {
             render();
             return;
           }
-          const skipped = result.skipped > 0 ? ` Skipped ${result.skipped} already here or unreadable.` : '';
-          notice = {
-            text: `Loaded ${result.sessions.length} session${result.sessions.length === 1 ? '' : 's'}.${skipped}`,
-            kind: 'success',
-          };
+          const plural = (n: number) => `${n} session${n === 1 ? '' : 's'}`;
+          const unreadable = result.unreadable > 0 ? ` ${plural(result.unreadable)} couldn't be read.` : '';
+          if (result.sessions.length === 0) {
+            notice = {
+              text: result.duplicates > 0 ? `Nothing new: ${result.duplicates === 1 ? 'that session is' : `all ${result.duplicates} sessions are`} already in this browser.${unreadable}` : `Nothing loaded.${unreadable}`,
+              kind: result.unreadable > 0 ? 'error' : 'info',
+            };
+          } else {
+            const dupes = result.duplicates > 0 ? ` ${plural(result.duplicates)} ${result.duplicates === 1 ? 'was' : 'were'} already here.` : '';
+            notice = { text: `Loaded ${plural(result.sessions.length)}.${dupes}${unreadable}`, kind: 'success' };
+          }
           showExample = false;
         }
         render();
@@ -228,7 +235,7 @@ export function renderMine(): HTMLElement {
       <h3>${title}</h3>
       <p class="hint">${note}</p>
       <div class="table-scroll"><table>
-        <thead><tr><th>${rowHeader}</th><th class="num">% of window per session</th><th class="num">Fit in a window</th><th class="num">Sessions</th></tr></thead>
+        <thead><tr><th>${rowHeader}</th><th class="num">% per session</th><th class="num">Fit in a window</th><th class="num">Sessions</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>`;
   }
@@ -240,11 +247,11 @@ export function renderMine(): HTMLElement {
     const headline =
       o.sessionsPerWindow === null
         ? 'Not enough to estimate yet.'
-        : `About <strong>${o.sessionsPerWindow}</strong> session${o.sessionsPerWindow === 1 ? '' : 's'} like yours fit in one ${escapeHtml(windowNoun(s.limitWindow))}.`;
+        : `About <strong>${o.sessionsPerWindow}</strong> session${o.sessionsPerWindow === 1 ? '' : 's'} like yours fit${o.sessionsPerWindow === 1 ? 's' : ''} in one ${escapeHtml(windowNoun(s.limitWindow))}.`;
     const tips: string[] = [];
     if (s.heaviestTask && s.heaviestTask.timesLightest && s.heaviestTask.timesLightest >= 1.5) {
       tips.push(
-        `${escapeHtml(s.heaviestTask.label)} work uses about ${s.heaviestTask.timesLightest.toLocaleString(undefined, { maximumFractionDigits: 1 })}× what your lightest task type does. Save it for when the window has room.`,
+        `Of the task types with ${MIN_PERSONAL_SAMPLE}+ sessions, ${escapeHtml(s.heaviestTask.label)} work uses about ${s.heaviestTask.timesLightest.toLocaleString(undefined, { maximumFractionDigits: 1 })}× what your lightest task type does. Save it for when the window has room.`,
       );
     }
     const lightestModel = s.byModel.find((m) => !m.rough && m.medianPct !== null);
@@ -259,10 +266,11 @@ export function renderMine(): HTMLElement {
       <h2 class="eyebrow">${escapeHtml(s.planName)} · ${escapeHtml(windowLabel(s.limitWindow))}</h2>
       <div class="mine-stats">
         <div class="stat"><span class="stat-value">${pctText(o.medianPct)}</span><span class="stat-label">of the window per session (median)</span></div>
-        <div class="stat"><span class="stat-value">${o.sessionsPerWindow ?? '—'}</span><span class="stat-label">sessions fit in a window</span></div>
+        <div class="stat"><span class="stat-value">${o.sessionsPerWindow ?? '—'}</span><span class="stat-label">session${o.sessionsPerWindow === 1 ? ' fits' : 's fit'} in a window</span></div>
+        ${s.medianSessionCostUsd !== null ? `<div class="stat"><span class="stat-value">$${s.medianSessionCostUsd.toFixed(2)}</span><span class="stat-label">of your monthly price per session (median)</span></div>` : ''}
         <div class="stat"><span class="stat-value">${o.n}</span><span class="stat-label">session${o.n === 1 ? '' : 's'} logged</span></div>
       </div>
-      <p class="mine-headline">${headline}${o.rough ? ` <span class="muted">A rough guess until you've logged ${MIN_PERSONAL_SAMPLE}.</span>` : ''}</p>
+      <p class="mine-headline">${headline}${o.rough ? ` <span class="muted">A rough guess until you've logged ${MIN_PERSONAL_SAMPLE} sessions on this plan and window (you have ${o.n}).</span>` : ''}</p>
       ${tips.length ? `<ul class="mine-tips">${tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
       ${groupTable('By kind of task', s.byTask, 'Heaviest first.', 'Task')}
       ${s.byModel.length ? groupTable('By model', s.byModel, 'Lightest first.', 'Model') : ''}

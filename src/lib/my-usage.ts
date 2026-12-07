@@ -1,6 +1,7 @@
 import { BUG_TYPE_IDS, LIMIT_WINDOW_IDS, OUTCOME_IDS, PLAN_IDS, TASK_TYPE_IDS, planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import type { MySession } from './personal-log';
 import { median } from './stats';
+import { monthlyEquivalentPct } from './normalize';
 import { isRealDate } from './validate';
 import type { UsageLogInsert } from './types';
 import { modelKey } from './model-key';
@@ -37,6 +38,11 @@ export interface PlanWindowSummary {
   /** Share of sessions with an outcome that got done (done / logged outcomes). */
   doneRate: number | null;
   nWithOutcome: number;
+  /**
+   * Median dollar cost of one session: the plan's monthly price times the share of a month's
+   * limit the session used. Null when no session has a price above $0.
+   */
+  medianSessionCostUsd: number | null;
 }
 
 function round2(n: number): number {
@@ -124,6 +130,13 @@ export function summarizeMyUsage(sessions: MySession[], taskLabels: Record<strin
       heaviestTask,
       doneRate: outcomes.length > 0 ? round2(outcomes.filter((o) => o === 'done').length / outcomes.length) : null,
       nWithOutcome: outcomes.length,
+      medianSessionCostUsd: (() => {
+        const costs = entries
+          .filter((e) => Number(e.price_usd) > 0 && Number(e.limit_pct) > 0)
+          .map((e) => (Number(e.price_usd) * monthlyEquivalentPct(Number(e.limit_pct), e.limit_window)) / 100);
+        const m = median(costs);
+        return m === null ? null : round2(m);
+      })(),
     });
   }
 
@@ -141,6 +154,9 @@ export function exportMySessions(sessions: MySession[]): string {
 export interface ImportResult {
   sessions: MySession[];
   skipped: number;
+  /** Of the skipped: sessions already in this browser, and entries that couldn't be read. */
+  duplicates: number;
+  unreadable: number;
   error: string | null;
 }
 
@@ -188,22 +204,27 @@ export function parseMySessionsImport(text: string, existing: MySession[]): Impo
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { sessions: [], skipped: 0, error: "That file isn't a PlanMeter export. Load the .json file from Download my sessions; the spreadsheet (CSV) can't be loaded back." };
+    return { sessions: [], skipped: 0, duplicates: 0, unreadable: 0, error: "That file isn't a PlanMeter export. Load the .json file from Download my sessions; the spreadsheet (CSV) can't be loaded back." };
   }
   const obj = parsed as { format?: unknown; sessions?: unknown };
   if (!obj || obj.format !== MY_SESSIONS_EXPORT_FORMAT || !Array.isArray(obj.sessions)) {
-    return { sessions: [], skipped: 0, error: "That file isn't a PlanMeter export. Load the .json file from Download my sessions; the spreadsheet (CSV) can't be loaded back." };
+    return { sessions: [], skipped: 0, duplicates: 0, unreadable: 0, error: "That file isn't a PlanMeter export. Load the .json file from Download my sessions; the spreadsheet (CSV) can't be loaded back." };
   }
   const have = new Set(existing.map((s) => s.id));
   const sessions: MySession[] = [];
-  let skipped = 0;
+  let duplicates = 0;
+  let unreadable = 0;
   for (const s of obj.sessions) {
-    if (!looksLikeSession(s) || have.has(s.id)) {
-      skipped++;
+    if (!looksLikeSession(s)) {
+      unreadable++;
+      continue;
+    }
+    if (have.has(s.id)) {
+      duplicates++;
       continue;
     }
     have.add(s.id);
     sessions.push(s);
   }
-  return { sessions, skipped, error: null };
+  return { sessions, skipped: duplicates + unreadable, duplicates, unreadable, error: null };
 }
