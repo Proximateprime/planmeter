@@ -2,17 +2,33 @@ import { getSupabaseClient } from './supabase';
 import type { UsageLog, UsageLogInsert } from './types';
 
 export const MAX_FETCH_ROWS = 5000;
+/**
+ * Supabase returns at most 1,000 rows per request by default, whatever .limit() asks
+ * for, so a plain .limit(5000) silently stops at 1,000. Fetch in pages instead.
+ */
+export const FETCH_PAGE_SIZE = 1000;
 
 export async function fetchUsageLogs(): Promise<UsageLog[]> {
   const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from('usage_logs')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(MAX_FETCH_ROWS);
+  const rows: UsageLog[] = [];
+  while (rows.length < MAX_FETCH_ROWS) {
+    const from = rows.length;
+    const to = Math.min(from + FETCH_PAGE_SIZE, MAX_FETCH_ROWS) - 1;
+    const { data, error } = await supabase
+      .from('usage_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      // A second sort key keeps pages from overlapping when two rows share a time.
+      .order('id', { ascending: false })
+      .range(from, to);
 
-  if (error) throw new Error(error.message);
-  return (data ?? []) as UsageLog[];
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as UsageLog[];
+    rows.push(...page);
+    // A short page means there is nothing more.
+    if (page.length === 0 || page.length < to - from + 1) break;
+  }
+  return rows;
 }
 
 export const RATE_LIMITED_PREFIX = 'rate_limited:';

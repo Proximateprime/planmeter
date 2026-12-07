@@ -174,7 +174,12 @@ function buildDialog(): HTMLDialogElement {
           setTimeout(() => dialog.close(), 1500);
         } else {
           submitBtn.disabled = false;
-          setStatus("That didn't send. Try again in a minute.", 'error');
+          setStatus(
+            res.rateLimited
+              ? "That's the most messages for now. Your text is still here, so try again later."
+              : "That didn't send. Try again in a minute.",
+            'error',
+          );
         }
       })
       .catch(() => {
