@@ -2,7 +2,7 @@ import { BUG_TYPES, TASK_TYPES } from '../config/plans';
 import { generateExampleData } from '../lib/example-data';
 import { buildPickerExport, computeTaskProfiles, MIN_PROFILE_SAMPLE, profileEntries, type TaskProfile } from '../lib/profiles';
 import { escapeHtml } from '../lib/safe-dom';
-import { errorCard, exampleBanner, loadingCard, loadLogs, type LoadedData } from './data-loader';
+import { errorCard, exampleBanner, loadingCard, loadLogs, noSessionsCard, type LoadedData } from './data-loader';
 import { routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
 
@@ -59,7 +59,20 @@ export function renderProfiles(): HTMLElement {
     }
     if (!showExample && data.error) section.appendChild(errorCard(data.error, reload));
 
-    const logs = showExample ? generateExampleData(400) : data.logs ?? [];
+    // Enough example rows that most task types reach a recommendation, so the layout reads.
+    const logs = showExample ? generateExampleData(2000) : data.logs ?? [];
+    if (!showExample && !data.error && logs.length === 0) {
+      section.appendChild(
+        noSessionsCard(
+          `Once a model has ${MIN_PROFILE_SAMPLE} sessions on a kind of task that say whether the job got done, this page recommends it for that task.`,
+          () => {
+            showExample = true;
+            render();
+          },
+        ),
+      );
+      return;
+    }
     const profiles = computeTaskProfiles(logs);
 
     const card = document.createElement('div');
