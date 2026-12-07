@@ -1162,3 +1162,11 @@ fieldset.field > legend {
 main:focus {
   outline: none;
 }
+
+/* Phones: every button keeps a 40px tap target, small ones and the header button included. */
+@media (max-width: 860px) {
+  .nav-cta,
+  .btn-small {
+    min-height: 40px;
+  }
+}
