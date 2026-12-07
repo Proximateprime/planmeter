@@ -337,3 +337,16 @@ describe('harness_other, second look', () => {
     expect(r.value?.harness_other).toBe('Aider');
   });
 });
+
+describe('bug type', () => {
+  it('is kept on a bugfix session', () => {
+    const r = validateUsageLogDraft(baseDraft({ taskType: 'bugfix', bugType: 'ui' }), NOW);
+    expect(r.value?.bug_type).toBe('ui');
+  });
+
+  it('is dropped when the task is no longer a bugfix, so the database does not refuse the save', () => {
+    const r = validateUsageLogDraft(baseDraft({ taskType: 'feature', bugType: 'ui' }), NOW);
+    expect(r.valid).toBe(true);
+    expect(r.value && 'bug_type' in r.value).toBe(false);
+  });
+});

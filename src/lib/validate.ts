@@ -289,7 +289,8 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     retries_minutes: retriesMinutes ?? null,
     // Only sent when set, so a plain form entry still saves before 0004 is applied.
     ...(outcomeTrimmed !== '' ? { outcome: outcomeTrimmed as Outcome } : {}),
-    ...(bugTypeTrimmed !== '' ? { bug_type: bugTypeTrimmed as BugType } : {}),
+    // A bug type picked before switching away from Bugfix is dropped; the database refuses it.
+    ...(bugTypeTrimmed !== '' && draft.taskType === 'bugfix' ? { bug_type: bugTypeTrimmed as BugType } : {}),
   };
 
   return { valid: true, errors: {}, value };
