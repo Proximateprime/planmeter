@@ -139,7 +139,7 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-model">
             <label for="input-model">Model (optional)</label>
-            <input type="text" id="input-model" name="model" maxlength="60" list="model-suggestions" placeholder="e.g. Opus 5.5" />
+            <input type="text" id="input-model" name="model" maxlength="60" list="model-suggestions" placeholder="e.g. Sonnet 4.5" />
             <datalist id="model-suggestions">
               ${MODEL_SUGGESTIONS.map((m) => `<option value="${m}"></option>`).join('')}
             </datalist>

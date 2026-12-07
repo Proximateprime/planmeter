@@ -727,6 +727,10 @@ code {
     grid-template-columns: 290px minmax(0, 1fr);
   }
 
+  .compare-layout.no-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .filters-card {
     position: sticky;
     top: 1rem;

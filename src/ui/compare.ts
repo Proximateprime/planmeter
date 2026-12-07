@@ -222,7 +222,7 @@ export function renderCompare(): HTMLElement {
 
   function distinctModels(): string[] {
     const logs = state.showExample ? generateExampleData() : state.logs ?? [];
-    // One chip per model, however it was spelled ("Opus 5.5" and "claude-opus-5-5" are the
+    // One chip per model, however it was spelled ("Sonnet 4.5" and "claude-sonnet-4-5" are the
     // same model), plus any model already selected, so a filter from a shared link can
     // always be cleared.
     const byKey = new Map<string, string>();
@@ -923,11 +923,15 @@ export function renderCompare(): HTMLElement {
     }
 
     // Filters sit in a side column on wide screens so the results are visible straight away.
+    // With nothing logged at all, a wall of filters only gets in the way of the
+    // empty state's next step, so show the results column alone.
+    const nothingToFilter =
+      state.logs !== null && !state.loadError && !state.showExample && !state.myPlansOnly && state.logs.length === 0;
     const layout = document.createElement('div');
-    layout.className = 'compare-layout';
+    layout.className = nothingToFilter ? 'compare-layout no-filters' : 'compare-layout';
     const results = document.createElement('div');
     results.className = 'compare-results';
-    layout.appendChild(renderFiltersPanel());
+    if (!nothingToFilter) layout.appendChild(renderFiltersPanel());
     layout.appendChild(results);
     section.appendChild(layout);
     const filtersCard = layout.querySelector<HTMLElement>('.filters-card');

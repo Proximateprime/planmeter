@@ -63,7 +63,7 @@ describe('modelKey, second look', () => {
     expect(modelKey('Claude 4')).toBe('claude 4');
     expect(modelKey('OpenAI 4')).toBe('openai 4');
     expect(modelKey('Claude Code')).toBe('claude code');
-    expect(modelKey('Claude Opus 5.5')).toBe(modelKey('claude-opus-5-5'));
+    expect(modelKey('Claude Sonnet 4.5')).toBe(modelKey('claude-sonnet-4-5'));
   });
 });
 

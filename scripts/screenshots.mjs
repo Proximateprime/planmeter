@@ -63,7 +63,7 @@ for (const [name, viewport] of [
             limit_pct: 35,
             work_date: '2026-06-01',
             note: null,
-            model: 'Opus 5.5',
+            model: 'Sonnet 4.5',
             effort: 'high',
             harness: 'claude_code',
             harness_other: null,

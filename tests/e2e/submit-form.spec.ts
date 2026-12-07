@@ -66,7 +66,7 @@ test('logging a session with model, effort, and time-to-limit appears in Compare
   await page.locator('#input-priceUsd').fill('500');
   await page.locator('#input-taskType').selectOption('feature');
   await page.locator('#input-limitWindow').selectOption('5h');
-  await page.locator('#input-model').fill('Opus 5.5');
+  await page.locator('#input-model').fill('Sonnet 4.5');
   await page.locator('#input-effort').selectOption('high');
   await page.locator('#input-filesChanged').fill('8');
   await page.locator('#input-limitPct').fill('40');
@@ -80,7 +80,7 @@ test('logging a session with model, effort, and time-to-limit appears in Compare
   expect(inserts).toHaveLength(1);
   expect(inserts[0].body).toMatchObject({
     plan: 'devin',
-    model: 'Opus 5.5',
+    model: 'Sonnet 4.5',
     effort: 'high',
     hit_limit: true,
     time_to_limit_hours: 48,

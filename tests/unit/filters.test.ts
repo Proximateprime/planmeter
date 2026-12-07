@@ -66,13 +66,13 @@ describe('filterLogs', () => {
   });
 
   it('filters by model (case-insensitive exact match)', () => {
-    const logs = [makeLog({ id: 'a', model: 'Opus 5.5' }), makeLog({ id: 'b', model: 'Sonnet' }), makeLog({ id: 'c', model: null })];
-    const result = filterLogs(logs, { ...DEFAULT_FILTERS, models: ['opus 5.5'] });
+    const logs = [makeLog({ id: 'a', model: 'Sonnet 4.5' }), makeLog({ id: 'b', model: 'Sonnet' }), makeLog({ id: 'c', model: null })];
+    const result = filterLogs(logs, { ...DEFAULT_FILTERS, models: ['sonnet 4.5'] });
     expect(result.map((r) => r.id)).toEqual(['a']);
   });
 
   it('empty models filter does not exclude anything', () => {
-    const logs = [makeLog({ id: 'a', model: 'Opus 5.5' }), makeLog({ id: 'b', model: null })];
+    const logs = [makeLog({ id: 'a', model: 'Sonnet 4.5' }), makeLog({ id: 'b', model: null })];
     expect(filterLogs(logs, { ...DEFAULT_FILTERS, models: [] })).toHaveLength(2);
   });
 
