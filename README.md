@@ -16,6 +16,11 @@ plan and price, asks one short question, and prints a fixed `PLANMETER v1` repor
 **Log a session**: the paste box checks it and fills the form, and you press Save. The skill is
 shown with Copy and Download buttons at `/#/skill`. See `skills/README.md`.
 
+The paste box is forgiving about how the report was copied: markdown bold and code, a `#`
+heading, a markdown table, a JSON object, common other key names (`Price`, `Task`, `Limit %`,
+`Date`) and slash dates whose month is clear all read. Model names are grouped however they're
+spelled, so "Opus 5.5", "Claude Opus 5.5" and "claude-opus-5-5" count as one model.
+
 The dashboard then does the rest:
 
 - **Best model per task** (`/#/profiles`): from sessions that report an outcome, which model gets
