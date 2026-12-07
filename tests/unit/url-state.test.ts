@@ -65,6 +65,12 @@ describe('compare view URL state', () => {
     const parsed = parseCompareState(new URLSearchParams('cols=bogus,alsobogus'));
     expect(parsed.columns).toEqual(DEFAULT_COMPARE_VIEW_STATE.columns);
   });
+
+  it('drops repeated ids from a hand-edited link', () => {
+    const parsed = parseCompareState(new URLSearchParams('cols=date,plan,date&plans=claude_pro,claude_pro'));
+    expect(parsed.columns).toEqual(['date', 'plan']);
+    expect(parsed.filters.plans).toEqual(['claude_pro']);
+  });
 });
 
 describe('vs view URL state', () => {

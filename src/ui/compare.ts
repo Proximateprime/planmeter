@@ -28,6 +28,7 @@ import { renderBarChart } from './chart';
 import { renderChipGroup } from './chips';
 import { currentRouteQuery, replaceRouteQuery, routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
+import { todayLocalDateString } from '../lib/local-date';
 
 const PAGE_SIZE = 25;
 const LOAD_TIMEOUT_MS = 10000;
@@ -212,7 +213,7 @@ export function renderCompare(): HTMLElement {
     // numbers can't pass for real ones once the file leaves the page.
     const fake = state.showExample;
     const table = fake ? [['example_data', ...header], ...rows.map((r) => ['made up', ...r])] : [header, ...rows];
-    const name = `planmeter-${fake ? 'EXAMPLE' : 'export'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    const name = `planmeter-${fake ? 'EXAMPLE' : 'export'}-${todayLocalDateString()}.csv`;
     downloadText(name, toCsv(table), 'text/csv;charset=utf-8;');
   }
 
