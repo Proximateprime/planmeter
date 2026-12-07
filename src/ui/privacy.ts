@@ -23,8 +23,8 @@ export function renderPrivacy(): HTMLElement {
       </p>
       <p>
         For abuse control, the database briefly keeps a <strong>salted hash</strong> of your IP
-        address (never the IP itself) to enforce a submission rate limit. That hash is deleted
-        after 2 days and is never exposed to the public API.
+        address (never the IP itself) to enforce a submission rate limit. Hashes older than 2
+        days are deleted the next time anyone submits, and they're never exposed to the public API.
       </p>
 
       <h3>Where it's stored</h3>

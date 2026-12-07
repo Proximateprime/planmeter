@@ -80,7 +80,7 @@ can and do override them. Treat this as directional, not authoritative.
 
 See `/#/privacy` in the app for the full plain-language write-up. Short version: no accounts; the
 log form stores exactly what you submit; the database briefly keeps a salted hash of the
-submitter's IP (never the IP itself, deleted after 2 days) to rate-limit abuse; the feedback form
+submitter's IP (never the IP itself; hashes over 2 days old are deleted at the next submission) to rate-limit abuse; the feedback form
 is insert-only from the app's side, so only the app owner can read submissions; nothing is sold or
 used for ads.
 
