@@ -25,7 +25,8 @@ export function renderLimits(): HTMLElement {
   let data: LoadedData = { logs: null, error: null };
   let showExample = false;
   let measure: WorkMeasure = 'lines_changed';
-  let detailPlan: PlanId = 'claude_max_20x';
+  // Until someone picks a plan, show the one with the most recent data.
+  let detailPlan: PlanId | null = null;
 
   const reload = () => loadLogs((d) => ((data = d), render()));
   reload();
@@ -80,18 +81,21 @@ export function renderLimits(): HTMLElement {
     const now = nowFor(logs, showExample);
     const trends = PLANS.filter((p) => p.id !== 'other').map((p) => computeLimitTrend(logs, p.id, measure, now));
 
+    const busiest = [...trends].sort((x, y) => y.recent.n + y.baseline.n - (x.recent.n + x.baseline.n))[0];
+    const trend = trends.find((t) => t.plan === detailPlan) ?? busiest ?? trends[0];
+
     const summary = document.createElement('div');
     summary.className = 'card';
     summary.innerHTML = `
       <h3>Every plan</h3>
       <div class="table-scroll">
         <table>
-          <thead><tr><th>Plan</th><th>Last ${RECENT_DAYS} days</th><th>Before</th><th>Change</th><th>Reading</th></tr></thead>
+          <thead><tr><th>Plan</th><th>Last ${RECENT_DAYS} days</th><th>Before</th><th>Change in work per 1%</th><th>Reading</th></tr></thead>
           <tbody>
             ${trends
               .map(
                 (t) => `<tr>
-                  <td><button type="button" class="link-btn" data-plan="${t.plan}">${planLabel(t.plan)}</button></td>
+                  <td><button type="button" class="link-btn" data-plan="${t.plan}" aria-pressed="${t.plan === trend.plan}">${planLabel(t.plan)}</button></td>
                   <td>${formatNumber(t.recent.median)} <span class="muted">n=${t.recent.n}</span></td>
                   <td>${formatNumber(t.baseline.median)} <span class="muted">n=${t.baseline.n}</span></td>
                   <td>${changeText(t)}</td>
@@ -112,7 +116,7 @@ export function renderLimits(): HTMLElement {
     }
     section.appendChild(summary);
 
-    const trend = trends.find((t) => t.plan === detailPlan) ?? trends[0];
+
     const detail = document.createElement('div');
     detail.className = 'card';
     detail.innerHTML = `
