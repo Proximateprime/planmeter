@@ -130,8 +130,8 @@ export function renderLimits(): HTMLElement {
               .map(
                 (t) => `<tr>
                   <td><button type="button" class="link-btn" data-plan="${t.plan}" aria-pressed="${t.plan === trend.plan}">${planLabel(t.plan)}</button></td>
-                  <td>${formatNumber(t.recent.median)} <span class="muted">n=${t.recent.n}</span></td>
-                  <td>${formatNumber(t.baseline.median)} <span class="muted">n=${t.baseline.n}</span></td>
+                  <td>${formatNumber(t.recent.median)} <span class="muted">(${t.recent.n})</span></td>
+                  <td>${formatNumber(t.baseline.median)} <span class="muted">(${t.baseline.n})</span></td>
                   <td>${changeText(t)}</td>
                   <td><span class="verdict ${t.verdict}">${t.verdict === 'not_enough_data' ? 'Not enough logs' : VERDICT_TEXT[t.verdict]}</span></td>
                 </tr>`,
@@ -141,7 +141,7 @@ export function renderLimits(): HTMLElement {
         </table>
       </div>
       ${withoutData.length ? `<p class="hint">No ${WORK_MEASURES.find((m) => m.id === measure)?.label.toLowerCase() ?? 'work'} logged yet for ${withoutData.map((t) => planLabel(t.plan)).join(', ')}.</p>` : ''}
-      <p class="hint">Numbers are median work per 1% of a month's limit. Higher means more work for the same limit.</p>
+      <p class="hint">Numbers are median work per 1% of a month's limit. Higher means more work for the same limit. The number in brackets is how many sessions each figure is built from.</p>
     `;
     for (const btn of Array.from(summary.querySelectorAll<HTMLButtonElement>('[data-plan]'))) {
       btn.addEventListener('click', () => {
