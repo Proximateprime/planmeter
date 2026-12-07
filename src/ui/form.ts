@@ -517,10 +517,11 @@ export function renderForm(): HTMLElement {
     section.querySelector('.card')!.innerHTML = `
       <h2 tabindex="-1">Saved</h2>
       <div class="status-banner success">
-        Your session is in. It'll show up in the comparison view right away.
+        Your session is in. It shows up in the comparison right away, and on My usage in this browser.
       </div>
       <div class="cta-row" style="margin-top: 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
         <button class="btn primary" id="log-another-btn" type="button">Log another</button>
+        <a class="btn" href="${routeHref('mine')}">See my usage</a>
         <a class="btn" href="${routeHref('compare')}">See the comparison &rarr;</a>
       </div>
     `;
