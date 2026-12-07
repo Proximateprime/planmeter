@@ -242,6 +242,7 @@ export function renderCompare(): HTMLElement {
       PLANS.map((p) => ({ id: p.id, label: p.label })),
       state.filters.plans,
       (selected) => setState({ filters: { ...state.filters, plans: selected as PlanId[] }, page: 1 }),
+      'Plans',
     );
     plansField.appendChild(plansChips.el);
     const plansHint = document.createElement('p');
@@ -259,6 +260,7 @@ export function renderCompare(): HTMLElement {
       TASK_TYPES.map((t) => ({ id: t.id, label: t.label })),
       state.filters.taskTypes,
       (selected) => setState({ filters: { ...state.filters, taskTypes: selected as TaskType[] }, page: 1 }),
+      'Task type',
     );
     taskField.appendChild(taskChips.el);
     const taskHint = document.createElement('p');
@@ -278,6 +280,7 @@ export function renderCompare(): HTMLElement {
         models.map((m) => ({ id: m, label: m })),
         state.filters.models ?? [],
         (selected) => setState({ filters: { ...state.filters, models: selected }, page: 1 }),
+        'Model',
       );
       modelField.appendChild(modelChips.el);
       panel.appendChild(modelField);

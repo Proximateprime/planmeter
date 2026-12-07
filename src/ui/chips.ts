@@ -13,13 +13,16 @@ export function renderChipGroup(
   options: ChipOption[],
   selected: string[],
   onChange: (selected: string[]) => void,
+  groupLabel?: string,
 ): { el: HTMLElement; getSelected: () => string[] } {
   const el = document.createElement('div');
   el.className = 'chip-group';
   el.setAttribute('role', 'group');
+  if (groupLabel) el.setAttribute('aria-label', groupLabel);
 
-  for (const opt of options) {
-    const id = `chip-${groupName}-${opt.id}`;
+  options.forEach((opt, index) => {
+    // Ids by position: free-text values (model names) can hold spaces, which ids can't.
+    const id = `chip-${groupName}-${index}`;
     const label = document.createElement('label');
     label.className = 'chip';
     label.setAttribute('for', id);
@@ -36,7 +39,7 @@ export function renderChipGroup(
     span.textContent = opt.label;
     label.appendChild(span);
     el.appendChild(label);
-  }
+  });
 
   function getSelected(): string[] {
     return Array.from(el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked')).map((i) => i.value);
