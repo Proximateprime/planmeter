@@ -58,16 +58,17 @@ export function renderAbout(): HTMLElement {
 
       <h3>How long a limit lasts</h3>
       <p>
-        If you log how long it took to hit your plan's limit, I normalize it to hours (days
-        &times; 24) so a "ran out in 2 days" entry and a "ran out in 9 hours" entry are
-        comparable, and show the median time-to-limit per plan in the
-        <a href="${routeHref('vs')}">head-to-head view</a>.
+        If you log how long it took to hit your plan's limit, I store it in hours (days
+        &times; 24). The <a href="${routeHref('vs')}">head-to-head view</a> shows the median
+        for each limit window separately, because a 5-hour window and a weekly limit can't be
+        compared. A limit can't outlast its own window, so the form won't take more than 5
+        hours for a 5-hour window, 7 days for weekly or 31 days for monthly.
       </p>
 
       <h3>Head-to-head comparisons</h3>
       <p>
         Pick any two plans and I show medians side by side &mdash; work per $, % of limit by task
-        type, and median time-to-limit &mdash; plus how many logs each plan has. Below 5 logs for
+        type, and median time-to-limit for each window &mdash; plus how many logs each plan has. Below 5 logs for
         either plan, I say so plainly instead of showing a number that isn't backed by enough
         data.
       </p>
