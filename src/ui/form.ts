@@ -55,7 +55,7 @@ function effortOptionsHtml(): string {
 }
 
 function harnessOptionsHtml(): string {
-  return `<option value="">Not sure / other</option>${HARNESSES.filter((h) => h.id !== 'other')
+  return `<option value="">Not logged</option>${HARNESSES.filter((h) => h.id !== 'other')
     .map((h) => `<option value="${h.id}">${h.label}</option>`)
     .join('')}<option value="other">Other</option>`;
 }
