@@ -25,9 +25,23 @@ test('primary buttons and chips meet the 40px minimum tap target on mobile', asy
   await page.waitForTimeout(300);
 
   const heights = await page.evaluate(() => {
-    const els = Array.from(document.querySelectorAll('.btn, .chip'));
+    // Folded-away filters aren't on screen, so they aren't tap targets.
+    const els = Array.from(document.querySelectorAll('.btn, .chip')).filter((el) => el.getClientRects().length > 0);
     return els.map((el) => el.getBoundingClientRect().height);
   });
   expect(heights.length).toBeGreaterThan(0);
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(40);
+});
+
+test('on a phone the filters start folded away and open with one tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockUsageLogsGet(page, OUTLIER_ROWS);
+  await page.goto('/');
+  const toggle = page.locator('#filters-toggle');
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#filters-panel')).toBeHidden();
+  await toggle.click();
+  await expect(page.locator('#filters-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#filters-panel')).toBeVisible();
 });
