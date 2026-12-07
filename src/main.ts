@@ -109,6 +109,16 @@ function markActiveNav(header: HTMLElement, route: Route): void {
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  // On phones the page links are one row you swipe. Bring the current page's link
+  // into view, so you can see where you are (sideways only, never the page itself).
+  const nav = header.querySelector<HTMLElement>('nav.main-nav');
+  const current = nav?.querySelector<HTMLElement>('a.active');
+  if (nav && current && nav.scrollWidth > nav.clientWidth) {
+    const left = current.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + current.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, left - (nav.clientWidth - current.offsetWidth) / 2);
+    }
+  }
 }
 
 function renderRoute(main: HTMLElement, route: Route): void {

@@ -992,6 +992,12 @@ nav.main-nav {
   nav.main-nav::-webkit-scrollbar {
     display: none;
   }
+  /* The scrollbar is hidden, so fade the right edge to show there are more links. */
+  nav.main-nav {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    padding-right: 1.5rem;
+  }
   nav.main-nav a {
     white-space: nowrap;
     flex-shrink: 0;
