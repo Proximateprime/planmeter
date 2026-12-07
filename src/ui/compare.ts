@@ -243,7 +243,8 @@ export function renderCompare(): HTMLElement {
       (state.filters.taskTypes.length ? 1 : 0) +
       ((state.filters.models ?? []).length ? 1 : 0) +
       (state.filters.limitWindows.length ? 1 : 0) +
-      (state.datePreset !== 'all' ? 1 : 0) +
+      // Custom with no dates set filters nothing, so it isn't counted.
+      (state.filters.dateFrom || state.filters.dateTo ? 1 : 0) +
       (state.myPlansOnly ? 1 : 0);
     const header = document.createElement('div');
     header.className = 'filters-head';
