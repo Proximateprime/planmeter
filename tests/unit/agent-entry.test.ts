@@ -224,3 +224,30 @@ describe('price with units', () => {
     expect(parseAgentEntry(text, TODAY).draft.priceUsd).toBe('200');
   });
 });
+
+describe('month-name dates and a missing price', () => {
+  const base = (date: string) =>
+    `PLANMETER v1\nplan: claude_pro\nprice_usd: 20\ntask_type: feature\nfiles_changed: 3\nlimit_pct: 10\nlimit_window: weekly\nwork_date: ${date}`;
+
+  it.each(['Dec 6, 2026', 'December 6 2026', '6 Dec 2026', 'Dec. 6th, 2026', 'dec 06 2026'])('reads %s as 2026-12-06', (date) => {
+    expect(parseAgentEntry(base(date), TODAY).draft.workDate).toBe('2026-12-06');
+  });
+
+  it('does not read a made-up month name as a date', () => {
+    expect(parseAgentEntry(base('Decimal 6 2026'), TODAY).draft.workDate).not.toBe('2026-12-06');
+  });
+
+  it('fills the plan list price when no price is given, with a warning', () => {
+    const text = `PLANMETER v1\nplan: supergrok\ntask_type: docs\nfiles_changed: 2\nlimit_pct: 4\nlimit_window: monthly\nwork_date: ${TODAY}`;
+    const parsed = parseAgentEntry(text, TODAY);
+    expect(parsed.draft.priceUsd).toBe('30');
+    const checks = checkAgentEntry(parsed, NOW);
+    expect(checks.some((c) => c.level === 'fail')).toBe(false);
+    expect(checks.some((c) => c.level === 'warn' && c.message.includes('list price ($30)'))).toBe(true);
+  });
+
+  it('keeps a price the agent gave', () => {
+    const text = `PLANMETER v1\nplan: supergrok\nprice_usd: 25\ntask_type: docs\nfiles_changed: 2\nlimit_pct: 4\nlimit_window: monthly\nwork_date: ${TODAY}`;
+    expect(parseAgentEntry(text, TODAY).draft.priceUsd).toBe('25');
+  });
+});

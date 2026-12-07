@@ -294,8 +294,27 @@ function unwrapMarkdown(raw: string): string | null {
 }
 
 /** 12/07/2026 or 2026/12/07 as YYYY-MM-DD, when which part is the month is clear. */
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** "Dec 6, 2026", "December 6 2026" and "6 Dec 2026" name their month, so they can't be misread. */
+function monthNameDate(v: string): string | null {
+  const t = v.replace(/,/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const mdy = /^([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)? (\d{4})$/.exec(t);
+  const dmy = /^(\d{1,2})(?:st|nd|rd|th)? ([a-z]{3,9})\.? (\d{4})$/.exec(t);
+  const m = mdy ? { name: mdy[1], day: mdy[2], year: mdy[3] } : dmy ? { name: dmy[2], day: dmy[1], year: dmy[3] } : null;
+  if (!m) return null;
+  const { name, day, year } = m;
+  const month = MONTHS.indexOf(name.slice(0, 3)) + 1;
+  // Only real month names: "Decimal" or "Mayday" must not pass as Dec or May.
+  const full = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  if (month === 0 || !(name.length === 3 || full[month - 1].startsWith(name) || (name === 'sept' && month === 9))) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
 function normalizeSlashDate(raw: string): string {
   const v = raw.trim();
+  const named = monthNameDate(v);
+  if (named) return named;
   const ymd = /^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/.exec(v);
   if (ymd) return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
   const dmy = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/.exec(v);
@@ -488,6 +507,12 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
 
   if (draft.plan === 'other' && unlistedPlan) {
     issues.push(`"${unlistedPlan}" isn't one of the listed plans, so it will be logged under Other. Pick the plan on the form if it's listed.`);
+  }
+  // No price listed: use the plan's list price, as picking the plan on the form does.
+  const listPrice = draft.plan ? PLAN_BY_ID[draft.plan as PlanId]?.defaultPriceUsd : null;
+  if (draft.priceUsd.trim() === '' && listPrice != null) {
+    draft.priceUsd = String(listPrice);
+    issues.push(`No price was listed, so the plan's list price ($${listPrice}) is used. Change it if you pay something else.`);
   }
   // A time to the limit implies they hit it.
   if (draft.timeToLimitValue !== '' && draft.limitOutcome === '') draft.limitOutcome = 'hit';
