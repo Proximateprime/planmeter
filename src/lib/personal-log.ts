@@ -46,3 +46,8 @@ export function removeMySession(id: string): void {
 export function clearMySessions(): void {
   writeRaw([]);
 }
+
+/** Adds sessions read from an export file (the caller has already dropped duplicates). */
+export function importMySessions(sessions: MySession[]): void {
+  writeRaw([...readRaw(), ...sessions]);
+}

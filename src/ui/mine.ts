@@ -1,0 +1,256 @@
+import { LIMIT_WINDOWS, TASK_TYPES, planLabel } from '../config/plans';
+import { generateExampleData } from '../lib/example-data';
+import {
+  MIN_PERSONAL_SAMPLE,
+  exportMySessions,
+  parseMySessionsImport,
+  summarizeMyUsage,
+  type PlanWindowSummary,
+  type UsageGroup,
+} from '../lib/my-usage';
+import { getMySessions, importMySessions, removeMySession, type MySession } from '../lib/personal-log';
+import { escapeHtml } from '../lib/safe-dom';
+import { routeHref } from './router';
+
+const TASK_LABELS: Record<string, string> = Object.fromEntries(TASK_TYPES.map((t) => [t.id, t.label]));
+const windowLabel = (id: string) => (LIMIT_WINDOWS.find((w) => w.id === id)?.label ?? id).toLowerCase();
+
+function pctText(v: number | null): string {
+  if (v === null) return '—';
+  return `${v.toLocaleString(undefined, { maximumFractionDigits: v >= 10 ? 0 : 1 })}%`;
+}
+
+function fitText(g: UsageGroup): string {
+  if (g.sessionsPerWindow === null) return '—';
+  return `about ${g.sessionsPerWindow}`;
+}
+
+function exampleSessions(): MySession[] {
+  return generateExampleData(60)
+    .filter((l) => l.plan === 'claude_max_20x' || l.plan === 'chatgpt_pro')
+    .slice(0, 24)
+    .map((l, i) => {
+      const { id: _id, created_at: _created, ...entry } = l;
+      return { id: `example-${i}`, loggedAtMs: Date.now() - i * 3600_000, entry };
+    });
+}
+
+function download(filename: string, text: string, type: string): void {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * "My usage": a personal dashboard from the sessions saved in this browser. Useful on day
+ * one, before anyone else has logged anything.
+ */
+export function renderMine(): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'container mine';
+  let showExample = false;
+  let notice: { text: string; kind: 'success' | 'error' | 'info' } | null = null;
+
+  function sessions(): MySession[] {
+    return showExample ? exampleSessions() : getMySessions();
+  }
+
+  function render(): void {
+    section.innerHTML = '';
+    const list = sessions();
+
+    if (showExample) {
+      const banner = document.createElement('div');
+      banner.className = 'example-banner sticky-banner';
+      banner.textContent = 'Example data. These numbers are made up.';
+      section.appendChild(banner);
+    }
+
+    const intro = document.createElement('div');
+    intro.className = 'card mine-intro';
+    intro.innerHTML = `
+      <h2>My usage</h2>
+      <p class="muted">
+        Built only from the sessions you've saved in this browser. It shows how many sessions
+        like yours fit in one window, and which kind of work eats your limit fastest, so you
+        (or your agent) can plan around it.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="${routeHref('log')}">Log a session</a>
+        <button type="button" class="btn" id="mine-export" ${list.length === 0 || showExample ? 'disabled' : ''}>Download my sessions</button>
+        <input type="file" id="mine-import-file" accept="application/json,.json" class="visually-hidden" />
+        <label class="btn" for="mine-import-file">Load a saved file</label>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="mine-example" ${showExample ? 'checked' : ''} />
+        <label for="mine-example">Show example data (fake, for layout only)</label>
+      </div>
+      <div id="mine-notice" role="status" aria-live="polite"></div>
+    `;
+    section.appendChild(intro);
+
+    if (notice) {
+      const banner = document.createElement('div');
+      banner.className = `status-banner ${notice.kind}`;
+      banner.textContent = notice.text;
+      intro.querySelector('#mine-notice')!.appendChild(banner);
+    }
+
+    intro.querySelector('#mine-example')!.addEventListener('change', (e) => {
+      showExample = (e.target as HTMLInputElement).checked;
+      notice = null;
+      render();
+    });
+    intro.querySelector('#mine-export')!.addEventListener('click', () => {
+      download(`planmeter-my-sessions-${new Date().toISOString().slice(0, 10)}.json`, exportMySessions(getMySessions()), 'application/json');
+    });
+    const fileInput = intro.querySelector<HTMLInputElement>('#mine-import-file')!;
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (file.size > 2_000_000) {
+        notice = { text: 'That file is too big to be a PlanMeter export.', kind: 'error' };
+        render();
+        return;
+      }
+      file.text().then((text) => {
+        const result = parseMySessionsImport(text, getMySessions());
+        if (result.error) {
+          notice = { text: result.error, kind: 'error' };
+        } else {
+          importMySessions(result.sessions);
+          const skipped = result.skipped > 0 ? ` Skipped ${result.skipped} already here or unreadable.` : '';
+          notice = {
+            text: `Loaded ${result.sessions.length} session${result.sessions.length === 1 ? '' : 's'}.${skipped}`,
+            kind: 'success',
+          };
+          showExample = false;
+        }
+        render();
+      });
+    });
+
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'card empty-state';
+      empty.innerHTML = `
+        <h2>Nothing logged from this browser yet</h2>
+        <p>Log a few sessions (or paste your agent's reports) and this page fills in.</p>
+        <ol class="get-started">
+          <li><a href="${routeHref('skill')}">Give your agent the PlanMeter skill</a></li>
+          <li>After a session, it prints a short report</li>
+          <li><a href="${routeHref('log')}">Paste it on Log a session</a> and save</li>
+        </ol>
+      `;
+      section.appendChild(empty);
+      return;
+    }
+
+    for (const summary of summarizeMyUsage(list, TASK_LABELS)) {
+      section.appendChild(renderSummaryCard(summary));
+    }
+    section.appendChild(renderListCard(list));
+  }
+
+  function groupTable(title: string, groups: UsageGroup[], note: string): string {
+    if (groups.length === 0) return '';
+    const rows = groups
+      .map(
+        (g) => `<tr>
+          <td>${escapeHtml(g.label)}${g.rough ? ' <span class="badge low-sample">rough</span>' : ''}</td>
+          <td class="num">${pctText(g.medianPct)}</td>
+          <td class="num">${fitText(g)}</td>
+          <td class="num">${g.n}</td>
+        </tr>`,
+      )
+      .join('');
+    return `
+      <h3>${title}</h3>
+      <p class="hint">${note}</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th></th><th class="num">Uses per session</th><th class="num">Fit in a window</th><th class="num">Sessions</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+  }
+
+  function renderSummaryCard(s: PlanWindowSummary): HTMLElement {
+    const card = document.createElement('div');
+    card.className = 'card mine-summary';
+    const o = s.overall;
+    const headline =
+      o.sessionsPerWindow === null
+        ? 'Not enough to estimate yet.'
+        : `About <strong>${o.sessionsPerWindow}</strong> session${o.sessionsPerWindow === 1 ? '' : 's'} like yours fit in one ${escapeHtml(windowLabel(s.limitWindow))}.`;
+    const tips: string[] = [];
+    if (s.heaviestTask && s.heaviestTask.timesLightest && s.heaviestTask.timesLightest >= 1.5) {
+      tips.push(
+        `${escapeHtml(s.heaviestTask.label)} work uses about ${s.heaviestTask.timesLightest.toLocaleString(undefined, { maximumFractionDigits: 1 })}× what your lightest task type does. Save it for when the window has room.`,
+      );
+    }
+    const lightestModel = s.byModel.find((m) => !m.rough && m.medianPct !== null);
+    if (s.byModel.length >= 2 && lightestModel) {
+      tips.push(`${escapeHtml(lightestModel.label)} is your lightest model on this plan (${pctText(lightestModel.medianPct)} a session).`);
+    }
+    if (s.doneRate !== null && s.nWithOutcome >= MIN_PERSONAL_SAMPLE) {
+      tips.push(`${Math.round(s.doneRate * 100)}% of sessions with an outcome got done.`);
+    }
+
+    card.innerHTML = `
+      <p class="eyebrow">${escapeHtml(s.planName)} · ${escapeHtml(windowLabel(s.limitWindow))}</p>
+      <div class="mine-stats">
+        <div class="stat"><span class="stat-value">${pctText(o.medianPct)}</span><span class="stat-label">of the window per session (median)</span></div>
+        <div class="stat"><span class="stat-value">${o.sessionsPerWindow ?? '—'}</span><span class="stat-label">sessions fit in a window</span></div>
+        <div class="stat"><span class="stat-value">${o.n}</span><span class="stat-label">sessions logged</span></div>
+      </div>
+      <p class="mine-headline">${headline}${o.rough ? ` <span class="muted">A rough guess until you've logged ${MIN_PERSONAL_SAMPLE}.</span>` : ''}</p>
+      ${tips.length ? `<ul class="mine-tips">${tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
+      ${groupTable('By kind of task', s.byTask, 'Heaviest first.')}
+      ${s.byModel.length ? groupTable('By model', s.byModel, 'Lightest first.') : ''}
+    `;
+    return card;
+  }
+
+  function renderListCard(list: MySession[]): HTMLElement {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const rows = list
+      .slice(0, 100)
+      .map(
+        (s) => `<tr>
+          <td>${escapeHtml(s.entry.work_date)}</td>
+          <td>${escapeHtml(s.entry.plan === 'other' && s.entry.plan_other ? s.entry.plan_other : planLabel(s.entry.plan))}</td>
+          <td>${escapeHtml(TASK_LABELS[s.entry.task_type] ?? s.entry.task_type)}</td>
+          <td>${escapeHtml(s.entry.model ?? '')}</td>
+          <td class="num">${pctText(Number(s.entry.limit_pct))} <span class="muted">${escapeHtml(windowLabel(s.entry.limit_window))}</span></td>
+          <td>${showExample ? '' : `<button class="btn btn-small" data-remove-id="${escapeHtml(s.id)}" type="button">Remove</button>`}</td>
+        </tr>`,
+      )
+      .join('');
+    card.innerHTML = `
+      <h3>Every session (${list.length})</h3>
+      <p class="hint">Stored only in this browser. Remove takes an entry off this list and this page; it stays in the shared comparison.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Date</th><th>Plan</th><th>Task</th><th>Model</th><th class="num">Used</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      ${list.length > 100 ? '<p class="hint">Showing the newest 100.</p>' : ''}
+    `;
+    for (const btn of Array.from(card.querySelectorAll<HTMLButtonElement>('[data-remove-id]'))) {
+      btn.addEventListener('click', () => {
+        removeMySession(btn.dataset.removeId!);
+        notice = null;
+        render();
+      });
+    }
+    return card;
+  }
+
+  render();
+  return section;
+}

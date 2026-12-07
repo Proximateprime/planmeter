@@ -10,7 +10,7 @@ import {
   type MetricBasis,
   type WorkMeasure,
 } from '../lib/leaderboard';
-import { getMySessions, removeMySession, type MySession } from '../lib/personal-log';
+import { getMySessions, type MySession } from '../lib/personal-log';
 import { escapeHtml } from '../lib/safe-dom';
 import { friendlyLoadError } from '../lib/load-error';
 import { formatTimeToLimit } from '../lib/time-to-limit';
@@ -831,7 +831,7 @@ export function renderCompare(): HTMLElement {
 
   function renderMySessionsCard(): HTMLElement {
     const wrap = document.createElement('div');
-    wrap.className = 'card';
+    wrap.className = 'card my-sessions-teaser';
     const sessions: MySession[] = getMySessions();
     const title = document.createElement('h2');
     title.textContent = `My sessions (${sessions.length})`;
@@ -840,45 +840,26 @@ export function renderCompare(): HTMLElement {
     if (sessions.length === 0) {
       const p = document.createElement('p');
       p.className = 'muted';
-      p.textContent = "You haven't logged any sessions from this browser yet.";
+      p.textContent = "You haven't logged any sessions from this browser yet. Once you have, My usage shows how many fit in your window.";
       wrap.appendChild(p);
       return wrap;
     }
 
-    const hint = document.createElement('p');
-    hint.className = 'hint';
-    hint.textContent = "Stored only in this browser. No accounts — clearing your browser data clears this list too.";
-    wrap.appendChild(hint);
-
-    const tableScroll = document.createElement('div');
-    tableScroll.className = 'table-scroll';
-    const rows = sessions
+    const recent = sessions
+      .slice(0, 3)
       .map(
-        (s) => `
-      <tr>
-        <td>${escapeHtml(s.entry.work_date)}</td>
-        <td>${escapeHtml(planLabel(s.entry.plan))}</td>
-        <td>${escapeHtml(s.entry.task_type)}</td>
-        <td>${s.entry.limit_pct}%</td>
-        <td><button class="btn" data-delete-id="${escapeHtml(s.id)}" type="button">Delete</button></td>
-      </tr>`,
+        (s) =>
+          `<li>${escapeHtml(s.entry.work_date)} · ${escapeHtml(planLabel(s.entry.plan))} · ${escapeHtml(
+            TASK_TYPES.find((t) => t.id === s.entry.task_type)?.label ?? s.entry.task_type,
+          )} · ${Number(s.entry.limit_pct)}%</li>`,
       )
       .join('');
-    tableScroll.innerHTML = `
-      <table>
-        <thead><tr><th>Date</th><th>Plan</th><th>Task</th><th>% limit</th><th></th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+    const body = document.createElement('div');
+    body.innerHTML = `
+      <ul class="recent-list">${recent}</ul>
+      <a class="btn" href="${routeHref('mine')}">See my usage &rarr;</a>
     `;
-    wrap.appendChild(tableScroll);
-
-    for (const btn of Array.from(wrap.querySelectorAll<HTMLButtonElement>('[data-delete-id]'))) {
-      btn.addEventListener('click', () => {
-        removeMySession(btn.dataset.deleteId!);
-        setState({ mySessionsVersion: state.mySessionsVersion + 1 });
-      });
-    }
-
+    wrap.appendChild(body);
     return wrap;
   }
 

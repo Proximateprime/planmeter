@@ -870,6 +870,7 @@ code {
 
 .card {
   border-radius: 14px;
+}
 
 /* Agent skill page, paste box, checks, profiles and limits */
 .skill-steps {
@@ -946,4 +947,175 @@ details.manual-form > summary {
 
 .verdict.looser {
   color: var(--brand);
+}
+
+/* ---------------------------------------------------------------- review pass (Dec 7 2026)
+   Header: "Log a session" is the one main action, so it's a button on the right. On
+   phones the page links sit on one row you can swipe, instead of wrapping into a block. */
+.site-header .bar {
+  flex-wrap: nowrap;
+}
+
+nav.main-nav {
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.nav-cta {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.nav-cta.active {
+  box-shadow: 0 0 0 3px var(--brand-tint);
+}
+
+@media (max-width: 860px) {
+  .site-header .bar {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+  nav.main-nav {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -0.25rem;
+  }
+  nav.main-nav::-webkit-scrollbar {
+    display: none;
+  }
+  nav.main-nav a {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .site-header .bar {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* Numbers line up in tables */
+th.num,
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.btn-small {
+  min-height: 32px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input.visually-hidden:focus-visible + label.btn {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* My usage */
+.eyebrow {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.mine-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.mine-stats .stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: var(--brand-tint);
+}
+
+.mine-stats .stat-value {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.mine-stats .stat-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.mine-headline {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.mine-tips {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+}
+
+.mine-tips li + li {
+  margin-top: 0.3rem;
+}
+
+.mine-summary h3 {
+  margin-top: 1.25rem;
+  margin-bottom: 0.2rem;
+}
+
+@media (max-width: 520px) {
+  .mine-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mine-stats .stat {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+}
+
+.get-started {
+  display: inline-block;
+  text-align: left;
+  margin: 0.5rem auto 0;
+  padding-left: 1.4rem;
+  line-height: 1.9;
+}
+
+.recent-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  color: var(--body);
+  font-size: 0.93rem;
+}
+
+.recent-list li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.recent-list li:last-child {
+  border-bottom: 0;
 }

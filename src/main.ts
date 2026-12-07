@@ -16,6 +16,7 @@ import { renderVs } from './ui/vs';
 import { renderSkill } from './ui/skill';
 import { renderProfiles } from './ui/profiles';
 import { renderLimits } from './ui/limits';
+import { renderMine } from './ui/mine';
 
 const appRoot = document.getElementById('app')!;
 
@@ -39,6 +40,7 @@ const ROUTE_TITLES: Record<Route, string> = {
   skill: 'Agent skill · PlanMeter',
   profiles: 'Which model for which task · PlanMeter',
   limits: 'Limit changes · PlanMeter',
+  mine: 'My usage · PlanMeter',
 };
 
 function renderConfigError(message: string): void {
@@ -62,13 +64,14 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
       <a class="brand" href="${routeHref('compare')}">${LOGO_SVG}<span class="brand-word"><span class="ink">Plan</span><span class="brand-ink">Meter</span></span></a>
       <nav class="main-nav" aria-label="Main">
         <a href="${routeHref('compare')}" data-route="compare">Compare</a>
+        <a href="${routeHref('mine')}" data-route="mine">My usage</a>
         <a href="${routeHref('vs')}" data-route="vs">Head to head</a>
-        <a href="${routeHref('profiles')}" data-route="profiles">Best model per task</a>
+        <a href="${routeHref('profiles')}" data-route="profiles">Best model</a>
         <a href="${routeHref('limits')}" data-route="limits">Limit changes</a>
         <a href="${routeHref('skill')}" data-route="skill">Agent skill</a>
-        <a href="${routeHref('log')}" data-route="log">Log a session</a>
         <a href="${routeHref('about')}" data-route="about">How it works</a>
       </nav>
+      <a class="btn primary nav-cta" href="${routeHref('log')}" data-route="log">Log a session</a>
     </div>
   `;
 
@@ -113,6 +116,8 @@ function renderRoute(main: HTMLElement, route: Route): void {
     main.appendChild(renderProfiles());
   } else if (route === 'limits') {
     main.appendChild(renderLimits());
+  } else if (route === 'mine') {
+    main.appendChild(renderMine());
   } else if (route === 'privacy') {
     main.appendChild(renderPrivacy());
   } else {

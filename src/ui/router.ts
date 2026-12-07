@@ -1,4 +1,4 @@
-export type Route = 'compare' | 'log' | 'about' | 'vs' | 'privacy' | 'skill' | 'profiles' | 'limits';
+export type Route = 'compare' | 'log' | 'about' | 'vs' | 'privacy' | 'skill' | 'profiles' | 'limits' | 'mine';
 
 const ROUTE_PATHS: Record<Route, string> = {
   compare: '/',
@@ -9,6 +9,7 @@ const ROUTE_PATHS: Record<Route, string> = {
   skill: '/skill',
   profiles: '/profiles',
   limits: '/limits',
+  mine: '/mine',
 };
 
 export function currentRoute(): Route {
