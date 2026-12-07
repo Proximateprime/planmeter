@@ -104,6 +104,9 @@ Supabase tables, schema, RLS, and rate-limiting:
 - [`supabase/migrations/0004_outcome_bug_type.sql`](./supabase/migrations/0004_outcome_bug_type.sql) —
   additive, idempotent `outcome` and `bug_type` columns for the Best model page, plus their
   insert grant (applied).
+- [`supabase/migrations/0005_window_and_bug_type_checks.sql`](./supabase/migrations/0005_window_and_bug_type_checks.sql) —
+  idempotent checks so the database refuses what the form refuses: a time to the limit longer
+  than its window or without a hit limit, and a bug type on a non-bugfix session (applied).
 
 `anon`/`authenticated` can `SELECT *` on `usage_logs` (public read) and `INSERT` only the
 client-submittable columns; no update/delete. `app_feedback` is insert-only for anon/authenticated
