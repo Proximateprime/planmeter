@@ -5,6 +5,7 @@ import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows'
 import { generateExampleData } from '../lib/example-data';
 import { DEFAULT_FILTERS, filterLogs, resolveDateRangePreset, type DateRangePreset, type LogFilters } from '../lib/filters';
 import {
+  MIN_SAMPLE_SIZE,
   WORK_MEASURES,
   computeLeaderboard,
   metricValue,
@@ -562,6 +563,9 @@ export function renderCompare(): HTMLElement {
       return wrap;
     }
 
+    // Say the answer in a sentence before the chart, so nobody has to read the chart to get it.
+    wrap.appendChild(leaderAnswer(withData));
+
     const chartWrap = document.createElement('div');
     chartWrap.className = 'chart';
     chartWrap.appendChild(
@@ -610,6 +614,33 @@ export function renderCompare(): HTMLElement {
     wrap.appendChild(vsLink);
 
     return wrap;
+  }
+
+  function leaderAnswer(withData: ReturnType<typeof computeLeaderboard>): HTMLElement {
+    const p = document.createElement('p');
+    p.className = 'leader-answer';
+    const ranked = withData.filter((s) => !s.lowSample);
+    const label = metricLabel(state.measure, state.basis);
+    // "Files changed" reads "files changed" mid-sentence; "PRs merged" keeps its capitals.
+    const what = /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
+    if (ranked.length === 0) {
+      p.textContent = `Not enough sessions to name a leader yet: each plan needs ${MIN_SAMPLE_SIZE}. The figures below are early.`;
+      return p;
+    }
+    const [first, second] = ranked;
+    const lead = document.createElement('strong');
+    lead.textContent = planLabel(first.plan);
+    p.append(lead, ` leads on ${what}, with a median of ${formatNumber(first.median!)} over ${first.n} sessions.`);
+    if (second) {
+      const ratio = second.median! > 0 ? first.median! / second.median! : null;
+      const gap = ratio !== null && ratio >= 1.05 ? `about ${ratio.toLocaleString(undefined, { maximumFractionDigits: 1 })}× ` : '';
+      p.append(
+        gap
+          ? ` That's ${gap}the next plan, ${planLabel(second.plan)} (${formatNumber(second.median!)}).`
+          : ` ${planLabel(second.plan)} is close behind (${formatNumber(second.median!)}).`,
+      );
+    }
+    return p;
   }
 
   function sortedFiltered(filtered: UsageLog[]): UsageLog[] {

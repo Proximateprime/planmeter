@@ -1195,3 +1195,9 @@ main:focus {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+
+/* The leaderboard's answer, in a sentence, above the chart. */
+.leader-answer {
+  font-size: 1.02rem;
+  margin: 0.25rem 0 1rem;
+}
