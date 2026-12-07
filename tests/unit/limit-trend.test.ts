@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLimitTrend, weekStart } from '../../src/lib/limit-trend';
+import { RECENT_DAYS as RECENT_DAYS_FOR_TEST, computeLimitTrend, weekStart } from '../../src/lib/limit-trend';
 import type { UsageLog } from '../../src/lib/types';
 
 const NOW = new Date('2026-12-06T12:00:00Z');
@@ -58,5 +58,20 @@ describe('computeLimitTrend', () => {
     const t = computeLimitTrend([...before, { ...before[0], plan: 'claude_pro' }], 'claude_max_5x', 'lines_changed', NOW);
     expect(t.weeks.reduce((n, w) => n + w.n, 0)).toBe(5);
     expect(weekStart('2026-12-06')).toBe('2026-11-30'); // a Sunday rolls back to Monday
+  });
+});
+
+describe('computeLimitTrend day counting', () => {
+  it('counts the recent window from the local calendar day', () => {
+    // 11 PM local on Dec 6. In UTC-5 the UTC day is already Dec 7, which used to push a
+    // session from the first day of the recent window out of it.
+    const lateEvening = new Date(2026, 11, 6, 23, 0);
+    const localDay = (offset: number) => {
+      const d = new Date(2026, 11, 6 - offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const edge = log(localDay(RECENT_DAYS_FOR_TEST - 1), 1000, 10);
+    const t = computeLimitTrend([edge], 'claude_max_5x', 'lines_changed', lateEvening);
+    expect(t.recent.n).toBe(1);
   });
 });
