@@ -1,3 +1,4 @@
+import { formatShortDate } from '../lib/local-date';
 import { escapeHtml } from '../lib/safe-dom';
 import { PLANS, planLabel, type PlanId } from '../config/plans';
 import { generateExampleData } from '../lib/example-data';
@@ -172,11 +173,6 @@ export function renderLimits(): HTMLElement {
 }
 
 /** "Nov 30", with the year when it isn't this year. Week starts are dates, not instants. */
-function weekLabel(weekStart: string): string {
-  const d = new Date(`${weekStart}T00:00:00Z`);
-  const sameYear = d.getUTCFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
-}
 
 /** Week rows with a small bar beside each median, so the trend shows at a glance. */
 function weekRows(weeks: { weekStart: string; n: number; medianWorkPerPct: number | null }[]): string {
@@ -185,7 +181,7 @@ function weekRows(weeks: { weekStart: string; n: number; medianWorkPerPct: numbe
     .map((w) => {
       const pct = w.medianWorkPerPct === null ? 0 : Math.max(2, Math.round((w.medianWorkPerPct / max) * 100));
       return `<tr>
-        <td>${weekLabel(w.weekStart)}</td>
+        <td>${formatShortDate(w.weekStart)}</td>
         <td><div class="week-cell"><span class="week-value">${formatNumber(w.medianWorkPerPct)}</span><span class="week-bar" aria-hidden="true"><span style="width:${pct}%"></span></span></div></td>
         <td>${w.n}</td>
       </tr>`;

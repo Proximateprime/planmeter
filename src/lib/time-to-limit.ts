@@ -16,3 +16,21 @@ export function formatTimeToLimit(hours: number | null): string {
   if (Math.round(hours * 10) / 10 >= 24) return `${oneDecimal(hours / 24)}d`;
   return `${oneDecimal(hours)}h`;
 }
+
+/** Agent hours as "5h 52m", "45m" or "3h", the way people say them. */
+export function formatHoursMinutes(hours: number | null): string {
+  if (hours === null || !Number.isFinite(hours)) return '—';
+  const totalMinutes = Math.round(hours * 60);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+/** A share of the limit: two decimals under 1% (0.84%), one above (56.6%). */
+export function formatLimitPct(pct: number): string {
+  const n = Number(pct);
+  if (!Number.isFinite(n)) return '—';
+  const digits = n < 1 ? 2 : 1;
+  return `${Number(n.toFixed(digits))}%`;
+}
