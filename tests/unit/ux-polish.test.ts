@@ -21,3 +21,12 @@ describe('copy that points people the right way', () => {
     expect(src('src/ui/compare.ts')).toContain('<label for="filter-measure">Work measure</label>');
   });
 });
+
+describe('usage meter tips', () => {
+  it('has a tip for Claude and ChatGPT plans only, never a guess for others', async () => {
+    const { USAGE_METER_TIPS } = await import('../../src/config/plans');
+    expect(USAGE_METER_TIPS.claude_max_20x).toContain('Settings, then Usage');
+    expect(USAGE_METER_TIPS.chatgpt_plus).toContain('/status');
+    expect(USAGE_METER_TIPS.cursor_pro).toBeUndefined();
+  });
+});

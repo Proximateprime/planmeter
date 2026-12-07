@@ -43,6 +43,21 @@ export const PLANS: PlanInfo[] = [
   { id: 'other', label: 'Other', defaultPriceUsd: null },
 ];
 
+const CLAUDE_TIP = 'Claude shows your usage at claude.ai under Settings, then Usage.';
+const CODEX_TIP = 'ChatGPT shows Codex usage at chatgpt.com/codex/settings/usage, or type /status in Codex CLI.';
+
+/**
+ * Where each plan shows its usage meter, checked against the vendors' help pages on 2026-12-07.
+ * Plans without a checked location have no tip rather than a guess.
+ */
+export const USAGE_METER_TIPS: Partial<Record<PlanId, string>> = {
+  claude_pro: CLAUDE_TIP,
+  claude_max_5x: CLAUDE_TIP,
+  claude_max_20x: CLAUDE_TIP,
+  chatgpt_plus: CODEX_TIP,
+  chatgpt_pro: CODEX_TIP,
+};
+
 export const PLAN_IDS = PLANS.map((p) => p.id) as PlanId[];
 
 // No prototype, so a pasted "constructor" or "toString" isn't mistaken for a plan.
