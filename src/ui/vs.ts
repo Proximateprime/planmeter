@@ -206,9 +206,9 @@ export function renderVs(): HTMLElement {
     rows[1].label = `Median ${workMeasureInSentence(state.measure)} per $ (monthly)`;
     const table = document.createElement('table');
     table.innerHTML = `
-      <thead><tr><th></th><th>${planLabel(state.a)}</th><th>${planLabel(state.b)}</th></tr></thead>
+      <thead><tr><td><span class="visually-hidden">Measure</span></td><th scope="col">${planLabel(state.a)}</th><th scope="col">${planLabel(state.b)}</th></tr></thead>
       <tbody>
-        ${rows.map((r) => `<tr><td>${r.label}</td><td>${r.values[0]}</td><td>${r.values[1]}</td></tr>`).join('')}
+        ${rows.map((r) => `<tr><th scope="row">${r.label}</th><td>${r.values[0]}</td><td>${r.values[1]}</td></tr>`).join('')}
       </tbody>
     `;
     const tableScroll = document.createElement('div');
@@ -221,7 +221,8 @@ export function renderVs(): HTMLElement {
       "Sessions counted leaves out sessions that didn't report this work measure, and outliers, the same way the leaderboard does.";
     wrap.appendChild(countHint);
 
-    const taskTitle = document.createElement('h3');
+    const taskTitle = document.createElement('h2');
+    taskTitle.className = 'h3';
     taskTitle.textContent = '% of limit used per session, by task type';
     wrap.appendChild(taskTitle);
     const taskHint = document.createElement('p');

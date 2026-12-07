@@ -7,7 +7,7 @@ export function renderAbout(): HTMLElement {
     <div class="card">
       <h1 class="page-title">How it works</h1>
 
-      <h3>Why medians, not averages</h3>
+      <h2 class="h3">Why medians, not averages</h2>
       <p>
         Work output is skewed &mdash; most sessions are modest, a few are huge (a greenfield
         scaffold, a marathon agent run). A mean gets dragged around by those few huge sessions;
@@ -17,7 +17,7 @@ export function renderAbout(): HTMLElement {
         interquartile range), so you can see the spread, not just the midpoint.
       </p>
 
-      <h3>Outlier detection</h3>
+      <h2 class="h3">Outlier detection</h2>
       <p>
         I flag outliers using <strong>Tukey fences</strong>: compute Q1 and Q3 of the data, and
         flag anything outside <code>Q1 &minus; 1.5&times;IQR</code> or
@@ -32,7 +32,7 @@ export function renderAbout(): HTMLElement {
         head leaves them out too, so one huge session can't dominate a plan's reputation.
       </p>
 
-      <h3>Comparing across usage windows</h3>
+      <h2 class="h3">Comparing across usage windows</h2>
       <p>
         Plans measure usage over different windows &mdash; a 5-hour window, a week, or a month.
         To compare "% of limit used" across windows, I convert it to a
@@ -56,7 +56,7 @@ export function renderAbout(): HTMLElement {
         slice of a month's limit", and it is the same number the Limit changes page tracks.
       </p>
 
-      <h3>How long a limit lasts</h3>
+      <h2 class="h3">How long a limit lasts</h2>
       <p>
         If you log how long it took to hit your plan's limit, I store it in hours (days
         &times; 24). The <a href="${routeHref('vs')}">head-to-head view</a> shows the median
@@ -65,7 +65,7 @@ export function renderAbout(): HTMLElement {
         hours for a 5-hour window, 7 days for weekly or 31 days for monthly.
       </p>
 
-      <h3>Head-to-head comparisons</h3>
+      <h2 class="h3">Head-to-head comparisons</h2>
       <p>
         Pick any two plans and I show medians side by side &mdash; work per $, % of limit by task
         type, and median time-to-limit for each window &mdash; plus how many logs each plan has. Below 5 logs for
@@ -73,7 +73,7 @@ export function renderAbout(): HTMLElement {
         backed by enough data yet.
       </p>
 
-      <h3>My usage</h3>
+      <h2 class="h3">My usage</h2>
       <p>
         <a href="${routeHref('mine')}">My usage</a> uses only the sessions saved in your own
         browser. For each plan and window it takes the median % of the window one session used,
@@ -82,7 +82,7 @@ export function renderAbout(): HTMLElement {
         sessions vary a lot in size, read it as a ballpark.
       </p>
 
-      <h3>Limitations</h3>
+      <h2 class="h3">Limitations</h2>
       <ul>
         <li>All data is <strong>self-reported</strong> on the honor system &mdash; there's no
           verification against an actual usage dashboard.</li>
@@ -95,7 +95,7 @@ export function renderAbout(): HTMLElement {
           when logging.</li>
       </ul>
 
-      <h3>Privacy</h3>
+      <h2 class="h3">Privacy</h2>
       <p>
         See the full <a href="${routeHref('privacy')}">privacy page</a> for exactly what's stored
         and who can see it.

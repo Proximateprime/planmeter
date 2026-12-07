@@ -25,7 +25,7 @@ export function renderSkill(): HTMLElement {
       <p class="hint" id="skill-copy-status" role="status" aria-live="polite"></p>
     </div>
     <div class="card">
-      <h3>The skill</h3>
+      <h2 class="h3">The skill</h2>
       <pre class="skill-text" tabindex="0"></pre>
     </div>
   `;
@@ -46,7 +46,7 @@ export function renderSkill(): HTMLElement {
       selection?.removeAllRanges();
       selection?.addRange(range);
       pre.focus({ preventScroll: true });
-      pre.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      pre.scrollIntoView({ block: 'start', behavior: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       status.textContent = "Couldn't copy here, so the skill is selected below. Copy it from there.";
     };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(skillText).then(done, fail);

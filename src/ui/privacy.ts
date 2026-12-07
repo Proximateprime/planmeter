@@ -8,7 +8,7 @@ export function renderPrivacy(): HTMLElement {
       <h1 class="page-title">Privacy</h1>
       <p>Plain words, no legal filler. Free while in early access.</p>
 
-      <h3>What's stored</h3>
+      <h2 class="h3">What's stored</h2>
       <p>
         When you log a session: the plan, price, model, effort level, tool/harness, task type,
         whether it got done and the kind of bug (if you logged those),
@@ -27,23 +27,23 @@ export function renderPrivacy(): HTMLElement {
         days are deleted the next time anyone submits, and they're never exposed to the public API.
       </p>
 
-      <h3>Where it's stored</h3>
+      <h2 class="h3">Where it's stored</h2>
       <p>
         Supabase (Postgres), hosted on their free tier in US-East. The site itself is hosted on
         Netlify.
       </p>
 
-      <h3>Who can see it</h3>
+      <h2 class="h3">Who can see it</h2>
       <p>
         Usage logs are public by design &mdash; that's the point of the app, so anyone can read
         and compare them. Only I (the app owner) can see feedback-form submissions; they're
         insert-only from the app's side, meaning the public app itself can't read them back.
       </p>
 
-      <h3>What never happens</h3>
+      <h2 class="h3">What never happens</h2>
       <p>Nothing here is sold, and nothing is used for ads. There's no tracking/analytics script.</p>
 
-      <h3>Deleting your data</h3>
+      <h2 class="h3">Deleting your data</h2>
       <p>
         There are no accounts, so there's nothing tied to you to delete automatically. The copy of
         your own sessions lives in your browser's storage, and you can remove any of them from

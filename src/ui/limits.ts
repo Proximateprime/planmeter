@@ -142,7 +142,7 @@ export function renderLimits(): HTMLElement {
     const summary = document.createElement('div');
     summary.className = 'card';
     summary.innerHTML = `
-      <h3>Plans with sessions</h3>
+      <h2 class="h3">Plans with sessions</h2>
       <div class="table-scroll">
         <table>
           <thead><tr><th>Plan</th><th>Last ${RECENT_DAYS} days</th><th>Before</th><th>Change in work per 1%</th><th>Reading</th></tr></thead>
@@ -175,7 +175,7 @@ export function renderLimits(): HTMLElement {
     const detail = document.createElement('div');
     detail.className = 'card';
     detail.innerHTML = `
-      <h3>${planLabel(trend.plan)}, week by week</h3>
+      <h2 class="h3">${planLabel(trend.plan)}, week by week</h2>
       <p class="verdict ${trend.verdict}">${VERDICT_TEXT[trend.verdict]}</p>
       ${
         trend.weeks.length === 0

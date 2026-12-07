@@ -108,6 +108,14 @@ function saveLocalState(params: URLSearchParams): void {
 
 export function renderCompare(): HTMLElement {
   const section = document.createElement('section');
+  // Filter and chip changes rebuild the page; this region tells screen readers what changed.
+  const live = document.createElement('div');
+  live.className = 'visually-hidden';
+  live.setAttribute('role', 'status');
+  section.appendChild(live);
+  const announce = (msg: string) => {
+    if (live.textContent !== msg) live.textContent = msg;
+  };
   section.className = 'container';
 
   const urlQuery = currentRouteQuery();
@@ -918,7 +926,7 @@ export function renderCompare(): HTMLElement {
   function renderNow(): void {
     // The whole section is rebuilt on every change; keep the filter column's own scroll position.
     const filtersScroll = section.querySelector<HTMLElement>('.filters-card')?.scrollTop ?? 0;
-    section.innerHTML = '';
+    for (const child of Array.from(section.children)) if (child !== live) child.remove();
 
     if (state.showExample) {
       section.appendChild(exampleBanner(() => setState({ showExample: false, page: 1 })));
@@ -954,11 +962,14 @@ export function renderCompare(): HTMLElement {
     const filtered = filteredLogs();
 
     if (filtered.length === 0) {
-      results.appendChild(sourceLogs().length === 0 && !state.myPlansOnly ? renderEmptyState() : renderNoMatchState());
+      const noneAtAll = sourceLogs().length === 0 && !state.myPlansOnly;
+      announce(noneAtAll ? 'No sessions logged yet.' : 'No sessions match these filters.');
+      results.appendChild(noneAtAll ? renderEmptyState() : renderNoMatchState());
       results.appendChild(renderMySessionsCard());
       return;
     }
 
+    announce(`${filtered.length} session${filtered.length === 1 ? '' : 's'} match.`);
     results.appendChild(renderLeaderboardCard(filtered));
     results.appendChild(renderEntriesCard(filtered));
     results.appendChild(renderMySessionsCard());
