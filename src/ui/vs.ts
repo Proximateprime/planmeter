@@ -2,7 +2,9 @@ import { LIMIT_WINDOWS, PLANS, TASK_TYPES, planLabel, type PlanId } from '../con
 import { fetchUsageLogs } from '../lib/api';
 import { generateExampleData } from '../lib/example-data';
 import { WORK_MEASURES, type MetricBasis, type WorkMeasure } from '../lib/leaderboard';
-import { formatTimeToLimit } from '../lib/time-to-limit';
+import { formatLimitPct, formatTimeToLimit } from '../lib/time-to-limit';
+
+const sessions = (n: number) => `${n} session${n === 1 ? '' : 's'}`;
 import type { UsageLog } from '../lib/types';
 import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
@@ -182,7 +184,7 @@ export function renderVs(): HTMLElement {
       {
         label: 'Median time the limit lasted',
         values: sides.map((s) =>
-          s.nTimeToLimit > 0 ? `${formatTimeToLimit(s.medianTimeToLimitHours)} (n=${s.nTimeToLimit})` : '—',
+          s.nTimeToLimit > 0 ? `${formatTimeToLimit(s.medianTimeToLimitHours)} <span class="muted">(${sessions(s.nTimeToLimit)})</span>` : '—',
         ),
       },
       {
@@ -247,7 +249,7 @@ export function renderVs(): HTMLElement {
             .map((tt) => {
               const aE = findFor(sides[0], tt);
               const bE = findFor(sides[1], tt);
-              return `<tr><td>${taskLabel(tt)}</td><td>${aE ? `${aE.medianLimitPct}% (n=${aE.n})` : '—'}</td><td>${bE ? `${bE.medianLimitPct}% (n=${bE.n})` : '—'}</td></tr>`;
+              return `<tr><td>${taskLabel(tt)}</td><td>${aE ? `${formatLimitPct(aE.medianLimitPct)} <span class="muted">(${sessions(aE.n)})</span>` : '—'}</td><td>${bE ? `${formatLimitPct(bE.medianLimitPct)} <span class="muted">(${sessions(bE.n)})</span>` : '—'}</td></tr>`;
             })
             .join('')}
         </tbody>

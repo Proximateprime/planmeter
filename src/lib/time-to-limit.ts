@@ -28,7 +28,8 @@ export function formatHoursMinutes(hours: number | null): string {
 }
 
 /** A share of the limit: two decimals under 1% (0.84%), one above (56.6%). */
-export function formatLimitPct(pct: number): string {
+export function formatLimitPct(pct: number | string | null): string {
+  if (pct === null) return '—';
   const n = Number(pct);
   if (!Number.isFinite(n)) return '—';
   const digits = n < 1 ? 2 : 1;
