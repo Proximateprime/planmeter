@@ -33,6 +33,8 @@ export interface ProfileCandidate {
   /** Success rate pulled toward 50% for small samples; what the ranking uses. */
   rankingScore: number;
   failed: number;
+  /** Sessions logged as done. */
+  done: number;
   /**
    * Median monthly-equivalent % of the plan limit one session used. Each session is a % of
    * its own plan's limit, so this only compares fairly between models used on the same plan.
@@ -86,6 +88,7 @@ export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): Tas
         successRate: total / scores.length,
         rankingScore: (total + RANKING_PRIOR_SESSIONS * RANKING_PRIOR_RATE) / (scores.length + RANKING_PRIOR_SESSIONS),
         failed: entries.filter((e) => e.outcome === 'failed').length,
+        done: entries.filter((e) => e.outcome === 'done').length,
         medianMonthlyLimitPct: median(entries.map((e) => monthlyEquivalentPct(e.limit_pct, e.limit_window))),
         medianSessionCostUsd: median(
           entries
@@ -96,7 +99,7 @@ export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): Tas
     }
     candidates.sort(compareCandidates);
     // Never recommend a model that hasn't got this task done even once.
-    const recommended = candidates.find((c) => c.n >= MIN_PROFILE_SAMPLE && c.successRate > 0) ?? null;
+    const recommended = candidates.find((c) => c.n >= MIN_PROFILE_SAMPLE && c.done > 0) ?? null;
     profiles.push({ taskType: g.taskType, bugType: g.bugType, recommended, candidates });
   }
   profiles.sort((a, b) => a.taskType.localeCompare(b.taskType) || (a.bugType ?? '').localeCompare(b.bugType ?? ''));

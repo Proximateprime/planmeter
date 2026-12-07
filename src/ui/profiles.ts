@@ -132,8 +132,8 @@ export function renderProfiles(): HTMLElement {
       .map((p) => {
         const task = `${taskLabel(p.taskType)}${p.bugType ? ` <span class="muted">(${escapeHtml(bugLabel(p.bugType))})</span>` : ''}`;
         const rec = p.recommended
-          ? `<strong>${escapeHtml(p.recommended.model)}</strong> <span class="muted">${pct(p.recommended.successRate)} done in ${p.recommended.n} sessions</span>`
-          : p.candidates.some((c) => c.n >= MIN_PROFILE_SAMPLE)
+          ? `<strong>${escapeHtml(p.recommended.model)}</strong> <span class="muted">${p.recommended.done} of ${p.recommended.n} sessions done</span>`
+          : p.candidates.some((c) => c.n >= MIN_PROFILE_SAMPLE) && !p.candidates.some((c) => c.done > 0)
             ? '<span class="muted">No model has got this done yet</span>'
             : '<span class="muted">Not enough logs yet</span>';
         const others = p.candidates

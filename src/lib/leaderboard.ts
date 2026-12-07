@@ -5,6 +5,15 @@ import type { UsageLog } from './types';
 
 export type WorkMeasure = 'files_changed' | 'agent_hours' | 'prs' | 'lines_changed';
 
+/**
+ * A work measure's name for use mid-sentence: "Files changed" becomes "files changed",
+ * but "PRs merged" keeps its capitals.
+ */
+export function workMeasureInSentence(id: string, fallback = 'work'): string {
+  const label = WORK_MEASURES.find((m) => m.id === id)?.label ?? fallback;
+  return label.replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
+}
+
 export const WORK_MEASURES: { id: WorkMeasure; label: string }[] = [
   { id: 'files_changed', label: 'Files changed' },
   { id: 'agent_hours', label: 'Agent hours' },

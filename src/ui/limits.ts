@@ -2,7 +2,7 @@ import { formatShortDate } from '../lib/local-date';
 import { escapeHtml } from '../lib/safe-dom';
 import { PLANS, planLabel, type PlanId } from '../config/plans';
 import { generateExampleData } from '../lib/example-data';
-import { WORK_MEASURES, type WorkMeasure } from '../lib/leaderboard';
+import { WORK_MEASURES, workMeasureInSentence, type WorkMeasure } from '../lib/leaderboard';
 import { computeLimitTrend, MIN_TREND_SAMPLE, RECENT_DAYS, VERDICT_TEXT, type LimitTrend } from '../lib/limit-trend';
 import { errorCard, exampleBanner, loadingCard, loadLogs, noSessionsCard, nowFor, type LoadedData } from './data-loader';
 import { routeHref } from './router';
@@ -109,7 +109,7 @@ export function renderLimits(): HTMLElement {
     const withoutData = trends.filter((t) => t.weeks.length === 0);
     if (withData.length === 0 && logs.length > 0) {
       // Sessions exist, just none this page can use: say why rather than "no sessions yet".
-      const measureName = WORK_MEASURES.find((m) => m.id === measure)?.label.toLowerCase() ?? 'this work measure';
+      const measureName = workMeasureInSentence(measure, 'this work measure');
       const onlyOther = logs.every((l) => l.plan === 'other');
       const card = document.createElement('div');
       card.className = 'card empty-state';
@@ -161,7 +161,7 @@ export function renderLimits(): HTMLElement {
           </tbody>
         </table>
       </div>
-      ${withoutData.length ? `<p class="hint">No ${WORK_MEASURES.find((m) => m.id === measure)?.label.toLowerCase() ?? 'work'} logged yet for ${withoutData.map((t) => planLabel(t.plan)).join(', ')}.</p>` : ''}
+      ${withoutData.length ? `<p class="hint">No ${workMeasureInSentence(measure)} logged yet for ${withoutData.map((t) => planLabel(t.plan)).join(', ')}.</p>` : ''}
       <p class="hint">Numbers are median work per 1% of a month's limit. Higher means more work for the same limit. The number in brackets is how many sessions each figure is built from. Pick a plan to see its weeks below.</p>
     `;
     for (const btn of Array.from(summary.querySelectorAll<HTMLButtonElement>('[data-plan]'))) {
