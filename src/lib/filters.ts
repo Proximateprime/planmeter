@@ -36,7 +36,9 @@ export function resolveDateRangePreset(preset: DateRangePreset, now: Date): { fr
   // "Last 7 days" = today and the 6 days before it, in the user's own time zone.
   const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   from.setDate(from.getDate() - (days - 1));
-  return { from: toLocalDateStr(from), to: toLocalDateStr(now) };
+  // No end date: a session can be dated tomorrow (it's already tomorrow for someone further
+  // east), and "the last 7 days" should still show it rather than hide it for a day.
+  return { from: toLocalDateStr(from), to: null };
 }
 
 export function filterLogs(logs: UsageLog[], filters: LogFilters): UsageLog[] {
