@@ -25,8 +25,8 @@ The dashboard then does the rest:
 - **Limit changes** (`/#/limits`): per plan, work per 1% of a month's limit over the last 14
   days vs the 60 days before. A drop of 25% or more reads as "tighter".
 
-**Database:** run `supabase/migrations/0004_outcome_bug_type.sql` before deploying this build.
-It adds the optional `outcome` and `bug_type` columns. Entries without them still save either way.
+**Database:** `supabase/migrations/0004_outcome_bug_type.sql` adds the optional `outcome` and
+`bug_type` columns (applied Dec 7, 2026). Entries save even on a database that doesn't have them yet.
 
 ## How it works
 
@@ -92,10 +92,13 @@ Supabase tables, schema, RLS, and rate-limiting:
   base `public.usage_logs` table (already applied).
 - [`supabase/migrations/0002_details.sql`](./supabase/migrations/0002_details.sql) — additive,
   idempotent columns for the model/effort/harness/parallel-sessions/time-to-limit/retries fields,
-  plus a matching insert grant. **Not yet applied.**
+  plus a matching insert grant (applied).
 - [`supabase/migrations/0003_app_feedback.sql`](./supabase/migrations/0003_app_feedback.sql) — a
   shared, insert-only `public.app_feedback` table (same file ships identically across PlanMeter /
-  QuoteDrop / AgentConfig) with its own salted-IP rate limit. **Not yet applied.**
+  QuoteDrop / AgentConfig) with its own salted-IP rate limit (applied).
+- [`supabase/migrations/0004_outcome_bug_type.sql`](./supabase/migrations/0004_outcome_bug_type.sql) —
+  additive, idempotent `outcome` and `bug_type` columns for the Best model page, plus their
+  insert grant (applied).
 
 `anon`/`authenticated` can `SELECT *` on `usage_logs` (public read) and `INSERT` only the
 client-submittable columns; no update/delete. `app_feedback` is insert-only for anon/authenticated
