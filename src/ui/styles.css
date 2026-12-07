@@ -537,6 +537,8 @@ tbody tr:hover {
 
 code {
   background: var(--brand-tint);
+  /* Long paths break instead of pushing the page sideways on phones. */
+  overflow-wrap: anywhere;
   padding: 0.1rem 0.35rem;
   border-radius: 5px;
   font-size: 0.85em;
