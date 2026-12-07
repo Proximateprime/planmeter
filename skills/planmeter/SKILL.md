@@ -45,8 +45,8 @@ allow; skip what they don't.
 - `effort`: low, medium, high or max, only if the user set one. Otherwise leave it out.
 - `harness`: the tool running you: claude_code, codex_cli, cursor, devin, or other (then put
   its name in `harness_other`, for example Grok bot, T3 Code, Aider).
-- No shell or git? (A chat or a bot without tools.) Estimate nothing: report `agent_hours`
-  from the conversation's time span if you can see it, and leave the git numbers out.
+- No shell or git? (A chat or a bot without tools.) Don't guess the git numbers: leave them
+  out, and report `agent_hours` from the conversation's time span if you can see it.
 - `parallel_sessions`: how many agent sessions ran at the same time, if more than 1.
 - `work_date`: today, as YYYY-MM-DD.
 - `note`: one plain sentence, at most 200 characters, describing the kind of work with no

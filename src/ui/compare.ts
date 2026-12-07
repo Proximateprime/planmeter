@@ -386,7 +386,7 @@ export function renderCompare(): HTMLElement {
       </div>
       <div class="checkbox-row" style="margin-top:0.5rem;">
         <input type="checkbox" id="filter-myplans" ${state.myPlansOnly ? 'checked' : ''} />
-        <label for="filter-myplans">My plans only</label>
+        <label for="filter-myplans">My plans only <span class="muted">(ones you've logged in this browser)</span></label>
       </div>
       <div class="checkbox-row" style="margin-top:0.5rem;">
         <input type="checkbox" id="filter-example" ${state.showExample ? 'checked' : ''} />
@@ -546,9 +546,13 @@ export function renderCompare(): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'card empty-state';
     const total = (state.showExample ? generateExampleData() : state.logs ?? []).length;
+    const why =
+      state.myPlansOnly && getMySessions().length === 0
+        ? "\"My plans only\" uses the plans of sessions saved in this browser, and none are saved yet."
+        : `${total} session${total === 1 ? '' : 's'} logged in all. Loosen a filter to see them.`;
     wrap.innerHTML = `
       <h2>No sessions match these filters</h2>
-      <p>${total} session${total === 1 ? '' : 's'} logged in all. Loosen a filter to see them.</p>
+      <p>${escapeHtml(why)}</p>
       <div class="cta-row" style="justify-content:center;">
         <button class="btn primary" id="clear-filters-btn" type="button">Clear all filters</button>
       </div>
