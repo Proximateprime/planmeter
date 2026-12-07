@@ -156,6 +156,8 @@ function dropApproximation(raw: string): string {
   // A bracket that names a unit or period ("90 (minutes)", "$200 (annual)") changes the number's
   // meaning, so it stays and the normal checks flag the value instead of reading it wrongly.
   const bracket = /\s*\(([^)]*)\)\s*$/.exec(v);
+  // "200 (USD)": the site's own currency, so the bracket adds nothing.
+  if (bracket && /^\s*(?:usd|us\$)\s*$/i.test(bracket[1])) return v.slice(0, bracket.index).trim();
   if (bracket && /\b(?:m|mins?|minutes?|h|hrs?|hours?|d|days?|weeks?|wk|months?|mo|years?|yr|annual|annually|yearly|usd|eur|gbp|cad|aud)\b|[€£]/i.test(bracket[1])) {
     return v.trim();
   }
