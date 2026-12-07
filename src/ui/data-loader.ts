@@ -1,5 +1,5 @@
 import { fetchUsageLogs } from '../lib/api';
-import { friendlyLoadError } from '../lib/load-error';
+import { LOAD_TIMED_OUT, friendlyLoadError } from '../lib/load-error';
 import { escapeHtml } from '../lib/safe-dom';
 import type { UsageLog } from '../lib/types';
 import { routeHref } from './router';
@@ -10,8 +10,28 @@ export interface LoadedData {
   error: string | null;
 }
 
+/** How long a page waits for the session data before offering Retry. */
+export const LOAD_GIVE_UP_MS = 15000;
+
+/** Fetches the sessions, giving up after LOAD_GIVE_UP_MS so a hung request can't spin forever. */
+export function fetchLogsWithTimeout(): Promise<UsageLog[]> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(LOAD_TIMED_OUT)), LOAD_GIVE_UP_MS);
+    fetchUsageLogs().then(
+      (logs) => {
+        clearTimeout(timer);
+        resolve(logs);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 export function loadLogs(onChange: (data: LoadedData) => void): void {
-  fetchUsageLogs()
+  fetchLogsWithTimeout()
     .then((logs) => onChange({ logs, error: null }))
     .catch((err: unknown) => onChange({ logs: [], error: err instanceof Error ? err.message : String(err) }));
 }
@@ -27,6 +47,8 @@ export function loadingCard(): HTMLElement {
 export function errorCard(error: string, retry: () => void): HTMLElement {
   const card = document.createElement('div');
   card.className = 'card status-banner error';
+  // Announced when it replaces the loading card, as Compare's error is.
+  card.setAttribute('role', 'alert');
   card.innerHTML = `<p>${escapeHtml(friendlyLoadError(error))}</p><button class="btn primary" type="button">Retry</button>`;
   const button = card.querySelector('button')!;
   button.addEventListener('click', () => {

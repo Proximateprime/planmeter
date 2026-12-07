@@ -7,7 +7,7 @@ export function renderSkill(): HTMLElement {
   section.className = 'container';
   section.innerHTML = `
     <div class="card">
-      <h2>The PlanMeter agent skill</h2>
+      <h1 class="page-title">The PlanMeter agent skill</h1>
       <p class="muted">
         One file you give to your AI agent. It works as a Claude skill, or pasted as a prompt into
         a Grok bot, Codex, Cursor or any chat. The agent does the measuring, and this dashboard

@@ -5,7 +5,7 @@ export function renderAbout(): HTMLElement {
   section.className = 'container';
   section.innerHTML = `
     <div class="card">
-      <h2>How this works</h2>
+      <h1 class="page-title">How this works</h1>
 
       <h3>Why medians, not averages</h3>
       <p>
@@ -69,8 +69,8 @@ export function renderAbout(): HTMLElement {
       <p>
         Pick any two plans and I show medians side by side &mdash; work per $, % of limit by task
         type, and median time-to-limit for each window &mdash; plus how many logs each plan has. Below 5 logs for
-        either plan, I say so plainly instead of showing a number that isn't backed by enough
-        data.
+        either plan, I say so plainly and mark those numbers low sample, so you know they aren't
+        backed by enough data yet.
       </p>
 
       <h3>My usage</h3>

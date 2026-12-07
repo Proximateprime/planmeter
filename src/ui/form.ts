@@ -67,7 +67,7 @@ export function renderForm(): HTMLElement {
 
   section.innerHTML = `
     <div class="card paste-box">
-      <h2>Log a session</h2>
+      <h1 class="page-title">Log a session</h1>
       <p class="muted">
         Paste the report your agent printed with the
         <a href="${routeHref('skill')}">PlanMeter skill</a>. It starts with
@@ -207,7 +207,7 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-limitPct">
             <label for="input-limitPct">% of limit used</label>
-            <p class="hint" id="hint-limitPct">How far this session moved your plan's usage meter, for the window on the right.</p>
+            <p class="hint" id="hint-limitPct">How far this session moved your plan's usage meter, for the limit window you pick.</p>
             <input type="number" id="input-limitPct" name="limitPct" min="0.01" max="100" step="0.01" inputmode="decimal" aria-describedby="hint-limitPct" />
             <p class="error" id="error-limitPct" hidden></p>
           </div>
@@ -538,7 +538,7 @@ export function renderForm(): HTMLElement {
   function showSuccessState(keptHere: boolean): void {
     section.innerHTML = `<div class="card"></div>`;
     section.querySelector('.card')!.innerHTML = `
-      <h2 tabindex="-1">Saved</h2>
+      <h1 class="page-title" tabindex="-1">Saved</h1>
       <div class="status-banner success">
         ${keptHere
           ? 'Your session is in. It shows up in the comparison right away, and on My usage in this browser.'
@@ -557,7 +557,7 @@ export function renderForm(): HTMLElement {
       next.querySelector<HTMLElement>('#agent-paste')?.focus({ preventScroll: true });
     });
     // The form just vanished; tell screen readers and keyboards where they are now.
-    section.querySelector<HTMLElement>('h2')?.focus();
+    section.querySelector<HTMLElement>('h1')?.focus();
   }
 
   form.addEventListener('submit', (e) => {
@@ -600,8 +600,14 @@ export function renderForm(): HTMLElement {
 
     submitBtn.disabled = true;
     setStatus('Saving…', 'info');
+    // Say so when the database is slow, rather than leaving "Saving…" up with no word. Save stays
+    // off until it answers, because pressing it again could save the session twice.
+    const slowTimer = setTimeout(() => {
+      setStatus('Still saving. The database is slow to answer; this page will update when it does.', 'info');
+    }, 15000);
 
     insertUsageLog(result.value)
+      .finally(() => clearTimeout(slowTimer))
       .then((res) => {
         submitBtn.disabled = false;
         if (res.ok) {

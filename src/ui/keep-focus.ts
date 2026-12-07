@@ -32,11 +32,21 @@ function usable(el: HTMLElement): boolean {
   return !(el as HTMLButtonElement).disabled && !el.closest('[hidden]');
 }
 
+/** Rows that scroll sideways (chip rows on phones, wide tables, charts). */
+const SIDE_SCROLLERS = '.chip-group, .table-scroll, .chart';
+
 export function rebuildKeepingFocus(container: HTMLElement, rebuild: () => void): void {
   const active = document.activeElement as HTMLElement | null;
   const hadFocus = !!active && active !== container && container.contains(active);
   const key = hadFocus ? keyFor(active!) : null;
+  // A rebuild resets every sideways scroll to the start, so a chip someone just
+  // tapped near the end of its row would slide out of sight. Put them back.
+  const scrolled = Array.from(container.querySelectorAll<HTMLElement>(SIDE_SCROLLERS)).map((el) => el.scrollLeft);
   rebuild();
+  if (scrolled.some((x) => x > 0)) {
+    const now = Array.from(container.querySelectorAll<HTMLElement>(SIDE_SCROLLERS));
+    if (now.length === scrolled.length) now.forEach((el, i) => (el.scrollLeft = scrolled[i]));
+  }
   if (!hadFocus) return;
   const now = document.activeElement as HTMLElement | null;
   if (now && now !== container && container.contains(now)) return; // focus survived the rebuild
