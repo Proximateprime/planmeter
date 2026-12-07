@@ -631,6 +631,18 @@ code {
   margin: 0 0 0.9rem;
 }
 
+.filters-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* The fold-away button only matters on phones, where the filters sit above the results. */
+.filters-toggle {
+  display: none;
+}
+
 .filters-panel {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.85rem 1rem;
@@ -671,6 +683,18 @@ code {
 }
 
 @media (max-width: 959px) {
+  .filters-toggle {
+    display: inline-flex;
+  }
+
+  .filters-card.collapsed .filters-panel {
+    display: none;
+  }
+
+  .filters-card.collapsed h2 {
+    margin-bottom: 0;
+  }
+
   .filters-card .chip-group {
     flex-wrap: nowrap;
     overflow-x: auto;

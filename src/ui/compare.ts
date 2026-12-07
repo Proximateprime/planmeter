@@ -130,6 +130,8 @@ export function renderCompare(): HTMLElement {
   };
 
   let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+  // On phones the filters start folded away, so the leaderboard is the first thing you see.
+  let filtersOpenOnPhone = false;
 
   function persistUrlAndLocal(): void {
     const params = serializeCompareState({
@@ -236,12 +238,29 @@ export function renderCompare(): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'card filters-card';
 
+    const activeFilters =
+      (state.filters.plans.length ? 1 : 0) +
+      (state.filters.taskTypes.length ? 1 : 0) +
+      ((state.filters.models ?? []).length ? 1 : 0) +
+      (state.filters.limitWindows.length ? 1 : 0) +
+      (state.datePreset !== 'all' ? 1 : 0) +
+      (state.myPlansOnly ? 1 : 0);
     const header = document.createElement('div');
-    header.innerHTML = `<h2>Filters &amp; ranking</h2>`;
+    header.className = 'filters-head';
+    header.innerHTML = `<h2>Filters &amp; ranking</h2>
+      <button type="button" class="btn btn-small filters-toggle" id="filters-toggle" aria-controls="filters-panel" aria-expanded="${filtersOpenOnPhone}">
+        ${filtersOpenOnPhone ? 'Hide' : 'Show'} filters${activeFilters ? ` (${activeFilters} on)` : ''}
+      </button>`;
+    header.querySelector('#filters-toggle')!.addEventListener('click', () => {
+      filtersOpenOnPhone = !filtersOpenOnPhone;
+      render();
+    });
     wrap.appendChild(header);
+    wrap.classList.toggle('collapsed', !filtersOpenOnPhone);
 
     const panel = document.createElement('div');
     panel.className = 'filters-panel';
+    panel.id = 'filters-panel';
 
     // Plans chips
     const plansField = document.createElement('div');
