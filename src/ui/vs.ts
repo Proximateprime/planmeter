@@ -10,6 +10,9 @@ import { currentRouteQuery, replaceRouteQuery } from './router';
 import { errorCard, loadingCard } from './data-loader';
 import { rebuildKeepingFocus } from './keep-focus';
 
+/** "Other" lumps every unlisted plan together, so it can't stand for one plan here. */
+const VS_PLANS = PLANS.filter((p) => p.id !== 'other');
+
 interface VsLocalState {
   logs: UsageLog[] | null;
   loadError: string | null;
@@ -36,8 +39,8 @@ export function renderVs(): HTMLElement {
     logs: null,
     loadError: null,
     showExample: false,
-    a: parsed.a ?? 'claude_max_20x',
-    b: parsed.b ?? 'chatgpt_pro',
+    a: parsed.a && parsed.a !== 'other' ? parsed.a : 'claude_max_20x',
+    b: parsed.b && parsed.b !== 'other' ? parsed.b : 'chatgpt_pro',
     measure: parsed.measure ?? 'files_changed',
     basis: 'perDollar',
   };
@@ -86,11 +89,11 @@ export function renderVs(): HTMLElement {
       <div class="inline-fields">
         <div class="field">
           <label for="vs-plan-a">Plan A</label>
-          <select id="vs-plan-a">${PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
+          <select id="vs-plan-a">${VS_PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
         </div>
         <div class="field">
           <label for="vs-plan-b">Plan B</label>
-          <select id="vs-plan-b">${PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
+          <select id="vs-plan-b">${VS_PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
         </div>
         <div class="field">
           <label for="vs-measure">Work measure</label>
@@ -148,6 +151,8 @@ export function renderVs(): HTMLElement {
       msg.className = 'status-banner info';
       msg.textContent = result.message;
       wrap.appendChild(msg);
+    } else if (result.enoughData) {
+      wrap.appendChild(verdictLine(result));
     }
 
     const sides = [result.a, result.b];
@@ -228,6 +233,29 @@ export function renderVs(): HTMLElement {
     }
 
     return wrap;
+  }
+
+  /** The answer in one sentence: which plan gets more of this work per dollar, and by how much. */
+  function verdictLine(result: ReturnType<typeof computeHeadToHead>): HTMLElement {
+    const p = document.createElement('p');
+    p.className = 'leader-answer';
+    const a = result.a.medianWorkPerDollar;
+    const b = result.b.medianWorkPerDollar;
+    const measureLabel = (WORK_MEASURES.find((m) => m.id === state.measure)?.label ?? 'work').replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
+    if (a === null || b === null || a <= 0 || b <= 0) return p;
+    const [winner, loser, hi, lo] = a >= b ? [state.a, state.b, a, b] : [state.b, state.a, b, a];
+    const ratio = hi / lo;
+    const strong = document.createElement('strong');
+    strong.textContent = planLabel(winner);
+    if (ratio < 1.1) {
+      p.append(`Too close to call: both get about the same ${measureLabel} per dollar.`);
+    } else {
+      p.append(
+        strong,
+        ` gets about ${ratio.toLocaleString(undefined, { maximumFractionDigits: 1 })}× the ${measureLabel} per dollar of ${planLabel(loser)}, going by the medians.`,
+      );
+    }
+    return p;
   }
 
   render();

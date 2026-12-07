@@ -605,8 +605,9 @@ export function renderCompare(): HTMLElement {
 
     const vsLink = document.createElement('p');
     vsLink.className = 'hint';
-    if (withData.length >= 2) {
-      const params = new URLSearchParams({ a: withData[0].plan, b: withData[1].plan });
+    const listed = withData.filter((s) => s.plan !== 'other');
+    if (listed.length >= 2) {
+      const params = new URLSearchParams({ a: listed[0].plan, b: listed[1].plan });
       vsLink.innerHTML = `<a href="${routeHref('vs', params)}">Compare two plans head to head &rarr;</a>`;
     } else {
       vsLink.innerHTML = `<a href="${routeHref('vs')}">Compare two plans head to head &rarr;</a>`;
