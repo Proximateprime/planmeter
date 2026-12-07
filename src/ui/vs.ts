@@ -8,6 +8,7 @@ import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
 import { currentRouteQuery, replaceRouteQuery } from './router';
 import { errorCard, loadingCard } from './data-loader';
+import { rebuildKeepingFocus } from './keep-focus';
 
 interface VsLocalState {
   logs: UsageLog[] | null;
@@ -61,6 +62,10 @@ export function renderVs(): HTMLElement {
   }
 
   function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
     section.innerHTML = '';
 
     const intro = document.createElement('div');

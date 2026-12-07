@@ -4,6 +4,7 @@ import { buildPickerExport, computeTaskProfiles, MIN_PROFILE_SAMPLE, profileEntr
 import { escapeHtml } from '../lib/safe-dom';
 import { errorCard, exampleBanner, loadingCard, loadLogs, type LoadedData } from './data-loader';
 import { routeHref } from './router';
+import { rebuildKeepingFocus } from './keep-focus';
 
 const taskLabel = (id: string) => TASK_TYPES.find((t) => t.id === id)?.label ?? id;
 const bugLabel = (id: string | null) => (id ? BUG_TYPES.find((b) => b.id === id)?.label ?? id : '');
@@ -23,6 +24,10 @@ export function renderProfiles(): HTMLElement {
   reload();
 
   function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
     section.innerHTML = '';
     if (showExample) section.appendChild(exampleBanner());
 

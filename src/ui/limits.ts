@@ -4,6 +4,7 @@ import { WORK_MEASURES, type WorkMeasure } from '../lib/leaderboard';
 import { computeLimitTrend, RECENT_DAYS, VERDICT_TEXT, type LimitTrend } from '../lib/limit-trend';
 import { errorCard, exampleBanner, loadingCard, loadLogs, nowFor, type LoadedData } from './data-loader';
 import { routeHref } from './router';
+import { rebuildKeepingFocus } from './keep-focus';
 
 function formatNumber(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—';
@@ -30,6 +31,10 @@ export function renderLimits(): HTMLElement {
   reload();
 
   function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
     section.innerHTML = '';
     if (showExample) section.appendChild(exampleBanner());
 

@@ -13,6 +13,7 @@ import { toCsv } from '../lib/csv';
 import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows';
 import { escapeHtml } from '../lib/safe-dom';
 import { routeHref } from './router';
+import { rebuildKeepingFocus } from './keep-focus';
 
 const TASK_LABELS: Record<string, string> = Object.fromEntries(TASK_TYPES.map((t) => [t.id, t.label]));
 const windowLabel = (id: string) => (LIMIT_WINDOWS.find((w) => w.id === id)?.label ?? id).toLowerCase();
@@ -52,6 +53,10 @@ export function renderMine(): HTMLElement {
   }
 
   function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
     section.innerHTML = '';
     const list = sessions();
 

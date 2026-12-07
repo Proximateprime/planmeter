@@ -26,6 +26,7 @@ import {
 import { renderBarChart } from './chart';
 import { renderChipGroup } from './chips';
 import { currentRouteQuery, replaceRouteQuery, routeHref } from './router';
+import { rebuildKeepingFocus } from './keep-focus';
 
 const PAGE_SIZE = 25;
 const LOAD_TIMEOUT_MS = 10000;
@@ -824,6 +825,10 @@ export function renderCompare(): HTMLElement {
   }
 
   function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
     // The whole section is rebuilt on every change; keep the filter column's own scroll position.
     const filtersScroll = section.querySelector<HTMLElement>('.filters-card')?.scrollTop ?? 0;
     section.innerHTML = '';
