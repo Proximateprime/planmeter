@@ -227,14 +227,14 @@ export function renderForm(): HTMLElement {
           </div>
         </div>
 
-        <div class="field" id="field-limitOutcome">
-          <label>How long did the limit last?</label>
+        <fieldset class="field" id="field-limitOutcome">
+          <legend>How long did the limit last?</legend>
           <div class="radio-row">
             <label><input type="radio" name="limitOutcome" value="hit" /> I hit the limit after&hellip;</label>
             <label><input type="radio" name="limitOutcome" value="not_hit" /> I didn't hit the limit</label>
           </div>
           <p class="error" id="error-limitOutcome" hidden></p>
-        </div>
+        </fieldset>
         <div class="inline-fields" id="field-timeToLimit" hidden>
           <div class="field" id="field-timeToLimitValue">
             <label for="input-timeToLimitValue">Amount</label>
@@ -407,6 +407,17 @@ export function renderForm(): HTMLElement {
     for (const el of Array.from(section.querySelectorAll<HTMLElement>('.field'))) {
       el.classList.remove('has-error');
     }
+    for (const el of Array.from(section.querySelectorAll<HTMLElement>('[aria-invalid]'))) {
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    }
+  }
+
+  /** The inputs a field's error belongs to (the radios, for the limit question). */
+  function inputsFor(key: string): HTMLElement[] {
+    const input = section.querySelector<HTMLElement>(`#input-${key}`);
+    if (input) return [input];
+    return Array.from(section.querySelectorAll<HTMLElement>(`#field-${key} input`));
   }
 
   function showErrors(errors: FieldErrors): void {
@@ -418,7 +429,16 @@ export function renderForm(): HTMLElement {
         errorEl.hidden = false;
       }
       fieldEl?.classList.add('has-error');
+      for (const input of inputsFor(key)) {
+        input.setAttribute('aria-invalid', 'true');
+        if (errorEl && message) input.setAttribute('aria-describedby', errorEl.id);
+      }
     }
+    // Take the user to the first problem, in page order.
+    const first = Array.from(section.querySelectorAll<HTMLElement>('[aria-invalid="true"]')).find(
+      (el) => !el.closest('[hidden]'),
+    );
+    first?.focus();
   }
 
   function setStatus(message: string, kind: 'error' | 'success' | 'info' | '' = ''): void {
