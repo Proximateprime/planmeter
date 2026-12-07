@@ -1,5 +1,4 @@
 import { LIMIT_WINDOWS, PLANS, TASK_TYPES, planLabel, type PlanId } from '../config/plans';
-import { fetchUsageLogs } from '../lib/api';
 import { generateExampleData } from '../lib/example-data';
 import { WORK_MEASURES, type MetricBasis, type WorkMeasure } from '../lib/leaderboard';
 import { formatLimitPct, formatTimeToLimit } from '../lib/time-to-limit';
@@ -9,7 +8,7 @@ import type { UsageLog } from '../lib/types';
 import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
 import { currentRouteQuery, replaceRouteQuery } from './router';
-import { errorCard, loadingCard, noSessionsCard } from './data-loader';
+import { errorCard, fetchLogsWithTimeout, loadingCard, noSessionsCard } from './data-loader';
 import { rebuildKeepingFocus } from './keep-focus';
 
 /** "Other" lumps every unlisted plan together, so it can't stand for one plan here. */
@@ -62,7 +61,7 @@ export function renderVs(): HTMLElement {
   let loadGeneration = 0;
   function load(): void {
     const generation = ++loadGeneration;
-    fetchUsageLogs()
+    fetchLogsWithTimeout()
       .then((logs) => {
         if (generation === loadGeneration) setState({ logs, loadError: null });
       })
@@ -85,7 +84,7 @@ export function renderVs(): HTMLElement {
 
     const intro = document.createElement('div');
     intro.className = 'card';
-    intro.innerHTML = `<h2>Head to head</h2><p class="muted">Pick two plans to compare by results. The URL updates so you can share this exact comparison.</p>`;
+    intro.innerHTML = `<h1 class="page-title">Head to head</h1><p class="muted">Pick two plans to compare by results. The URL updates so you can share this exact comparison.</p>`;
     section.appendChild(intro);
 
     if (state.showExample) {

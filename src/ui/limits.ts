@@ -59,7 +59,7 @@ export function renderLimits(): HTMLElement {
     const intro = document.createElement('div');
     intro.className = 'card';
     intro.innerHTML = `
-      <h2>Have the limits changed?</h2>
+      <h1 class="page-title">Have the limits changed?</h1>
       <p class="muted">
         If the same work starts using more of a plan's limit, the plan got tighter, whatever the
         pricing page says. This compares work per 1% of a month's limit over the last
@@ -156,7 +156,7 @@ export function renderLimits(): HTMLElement {
         </table>
       </div>
       ${withoutData.length ? `<p class="hint">No ${WORK_MEASURES.find((m) => m.id === measure)?.label.toLowerCase() ?? 'work'} logged yet for ${withoutData.map((t) => planLabel(t.plan)).join(', ')}.</p>` : ''}
-      <p class="hint">Numbers are median work per 1% of a month's limit. Higher means more work for the same limit. The number in brackets is how many sessions each figure is built from.</p>
+      <p class="hint">Numbers are median work per 1% of a month's limit. Higher means more work for the same limit. The number in brackets is how many sessions each figure is built from. Pick a plan to see its weeks below.</p>
     `;
     for (const btn of Array.from(summary.querySelectorAll<HTMLButtonElement>('[data-plan]'))) {
       btn.addEventListener('click', () => {

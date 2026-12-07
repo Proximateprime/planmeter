@@ -5,7 +5,7 @@ export function renderPrivacy(): HTMLElement {
   section.className = 'container';
   section.innerHTML = `
     <div class="card">
-      <h2>Privacy</h2>
+      <h1 class="page-title">Privacy</h1>
       <p>Plain words, no legal filler. Free while in early access.</p>
 
       <h3>What's stored</h3>

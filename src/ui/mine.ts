@@ -59,14 +59,30 @@ export function renderMine(): HTMLElement {
   const section = document.createElement('section');
   section.className = 'container mine';
   let showExample = false;
-  let notice: { text: string; kind: 'success' | 'error' | 'info'; undo?: MySession } | null = null;
+  type Notice = { text: string; kind: 'success' | 'error' | 'info'; undo?: MySession };
+  let notice: Notice | null = null;
 
   function sessions(): MySession[] {
     return showExample ? exampleSessions() : getMySessions();
   }
 
+  // One live region that outlives each rebuild, so screen readers hear a new
+  // notice. A region that is re-created with its text already inside is skipped.
+  const live = document.createElement('div');
+  live.className = 'visually-hidden';
+  live.setAttribute('role', 'status');
+  live.setAttribute('aria-live', 'polite');
+  let lastAnnounced: Notice | null = null;
+
   function render(): void {
     rebuildKeepingFocus(section, renderNow);
+    section.appendChild(live);
+    if (notice !== lastAnnounced) {
+      lastAnnounced = notice;
+      live.textContent = '';
+      const text = notice?.text;
+      if (text) requestAnimationFrame(() => (live.textContent = text));
+    }
   }
 
   function renderNow(): void {
@@ -83,7 +99,7 @@ export function renderMine(): HTMLElement {
     const intro = document.createElement('div');
     intro.className = 'card mine-intro';
     intro.innerHTML = `
-      <h2>My usage</h2>
+      <h1 class="page-title">My usage</h1>
       <p class="muted">
         Built only from the sessions you've saved in this browser. It shows how many sessions
         like yours fit in one window, and which kind of work eats your limit fastest, so you
@@ -100,7 +116,7 @@ export function renderMine(): HTMLElement {
         <input type="checkbox" id="mine-example" ${showExample ? 'checked' : ''} />
         <label for="mine-example">Show example data (fake, for layout only)</label>
       </div>
-      <div id="mine-notice" role="status" aria-live="polite"></div>
+      <div id="mine-notice"></div>
     `;
     section.appendChild(intro);
 
@@ -114,6 +130,7 @@ export function renderMine(): HTMLElement {
         undo.type = 'button';
         undo.className = 'btn btn-small';
         undo.textContent = 'Undo';
+        undo.setAttribute('aria-label', 'Undo remove');
         undo.addEventListener('click', () => {
           notice = importMySessions([removed]) ? null : { text: STORAGE_FAILED, kind: 'error' };
           render();
@@ -190,7 +207,7 @@ export function renderMine(): HTMLElement {
     section.appendChild(renderListCard(list));
   }
 
-  function groupTable(title: string, groups: UsageGroup[], note: string): string {
+  function groupTable(title: string, groups: UsageGroup[], note: string, rowHeader: string): string {
     if (groups.length === 0) return '';
     const rows = groups
       .map(
@@ -206,7 +223,7 @@ export function renderMine(): HTMLElement {
       <h3>${title}</h3>
       <p class="hint">${note}</p>
       <div class="table-scroll"><table>
-        <thead><tr><th></th><th class="num">Uses per session</th><th class="num">Fit in a window</th><th class="num">Sessions</th></tr></thead>
+        <thead><tr><th>${rowHeader}</th><th class="num">% of window per session</th><th class="num">Fit in a window</th><th class="num">Sessions</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>`;
   }
@@ -234,7 +251,7 @@ export function renderMine(): HTMLElement {
     }
 
     card.innerHTML = `
-      <p class="eyebrow">${escapeHtml(s.planName)} · ${escapeHtml(windowLabel(s.limitWindow))}</p>
+      <h2 class="eyebrow">${escapeHtml(s.planName)} · ${escapeHtml(windowLabel(s.limitWindow))}</h2>
       <div class="mine-stats">
         <div class="stat"><span class="stat-value">${pctText(o.medianPct)}</span><span class="stat-label">of the window per session (median)</span></div>
         <div class="stat"><span class="stat-value">${o.sessionsPerWindow ?? '—'}</span><span class="stat-label">sessions fit in a window</span></div>
@@ -242,8 +259,8 @@ export function renderMine(): HTMLElement {
       </div>
       <p class="mine-headline">${headline}${o.rough ? ` <span class="muted">A rough guess until you've logged ${MIN_PERSONAL_SAMPLE}.</span>` : ''}</p>
       ${tips.length ? `<ul class="mine-tips">${tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
-      ${groupTable('By kind of task', s.byTask, 'Heaviest first.')}
-      ${s.byModel.length ? groupTable('By model', s.byModel, 'Lightest first.') : ''}
+      ${groupTable('By kind of task', s.byTask, 'Heaviest first.', 'Task')}
+      ${s.byModel.length ? groupTable('By model', s.byModel, 'Lightest first.', 'Model') : ''}
     `;
     return card;
   }
