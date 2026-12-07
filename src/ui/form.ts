@@ -105,7 +105,7 @@ export function renderForm(): HTMLElement {
           <div class="field" id="field-priceUsd">
             <label for="input-priceUsd">Price / month (USD)</label>
             <input type="number" id="input-priceUsd" name="priceUsd" min="0" max="2000" step="0.01" />
-            <p class="hint">List price when added. Check your billing page.</p>
+            <p class="hint">Filled in with the plan's list price. Change it if you pay something different.</p>
             <p class="error" id="error-priceUsd" hidden></p>
           </div>
 

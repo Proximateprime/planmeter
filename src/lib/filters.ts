@@ -1,4 +1,5 @@
 import type { LimitWindow, PlanId, TaskType } from '../config/plans';
+import { modelKey } from './model-key';
 import type { UsageLog } from './types';
 
 export type DateRangePreset = '7d' | '30d' | '90d' | 'all' | 'custom';
@@ -46,8 +47,8 @@ export function filterLogs(logs: UsageLog[], filters: LogFilters): UsageLog[] {
     if (filters.dateFrom && log.work_date < filters.dateFrom) return false;
     if (filters.dateTo && log.work_date > filters.dateTo) return false;
     if (filters.models && filters.models.length > 0) {
-      const logModel = (log.model ?? '').trim().toLowerCase();
-      if (!filters.models.some((m) => m.trim().toLowerCase() === logModel)) return false;
+      const logModel = modelKey(log.model ?? '');
+      if (!filters.models.some((m) => modelKey(m) === logModel)) return false;
     }
     return true;
   });

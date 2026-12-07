@@ -1,6 +1,9 @@
 import type { BugType, TaskType } from '../config/plans';
 import { monthlyEquivalentPct } from './normalize';
 import { median } from './stats';
+import { modelKey } from './model-key';
+
+export { modelKey };
 import type { UsageLog } from './types';
 
 /**
@@ -21,10 +24,6 @@ const OUTCOME_SCORE: Record<string, number> = { done: 1, partial: 0.5, failed: 0
 export const RANKING_PRIOR_SESSIONS = 3;
 const RANKING_PRIOR_RATE = 0.5;
 
-/** Case- and spacing-insensitive key for free-text model names. */
-export function modelKey(raw: string): string {
-  return raw.trim().toLowerCase().replace(/\s+/g, ' ');
-}
 
 export interface ProfileCandidate {
   model: string;

@@ -29,6 +29,7 @@ import { renderChipGroup } from './chips';
 import { currentRouteQuery, replaceRouteQuery, routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
 import { todayLocalDateString } from '../lib/local-date';
+import { modelKey } from '../lib/model-key';
 
 const PAGE_SIZE = 25;
 const LOAD_TIMEOUT_MS = 10000;
@@ -219,13 +220,14 @@ export function renderCompare(): HTMLElement {
 
   function distinctModels(): string[] {
     const logs = state.showExample ? generateExampleData() : state.logs ?? [];
-    // One chip per model, ignoring case ("Opus 5.5" and "opus 5.5" are the same model),
-    // plus any model already selected, so a filter from a shared link can always be cleared.
+    // One chip per model, however it was spelled ("Opus 5.5" and "claude-opus-5-5" are the
+    // same model), plus any model already selected, so a filter from a shared link can
+    // always be cleared.
     const byKey = new Map<string, string>();
-    for (const m of state.filters.models ?? []) byKey.set(m.trim().toLowerCase(), m.trim());
+    for (const m of state.filters.models ?? []) byKey.set(modelKey(m), m.trim());
     for (const l of logs) {
       const m = (l.model ?? '').trim();
-      if (m && !byKey.has(m.toLowerCase())) byKey.set(m.toLowerCase(), m);
+      if (m && !byKey.has(modelKey(m))) byKey.set(modelKey(m), m);
     }
     return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b));
   }

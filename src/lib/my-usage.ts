@@ -2,6 +2,7 @@ import { LIMIT_WINDOW_IDS, PLAN_IDS, TASK_TYPE_IDS, planLabel, type LimitWindow,
 import type { MySession } from './personal-log';
 import { median } from './stats';
 import type { UsageLogInsert } from './types';
+import { modelKey } from './model-key';
 
 /**
  * Your own usage, from the sessions saved in this browser. Works with no crowd data at
@@ -85,7 +86,7 @@ export function summarizeMyUsage(sessions: MySession[], taskLabels: Record<strin
       else tasks.set(e.task_type, [e]);
       const model = (e.model ?? '').trim();
       if (model) {
-        const k = model.toLowerCase();
+        const k = modelKey(model);
         const m = models.get(k);
         if (m) m.list.push(e);
         else models.set(k, { label: model, list: [e] });
