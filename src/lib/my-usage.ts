@@ -1,6 +1,7 @@
-import { LIMIT_WINDOW_IDS, PLAN_IDS, TASK_TYPE_IDS, planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
+import { BUG_TYPE_IDS, LIMIT_WINDOW_IDS, OUTCOME_IDS, PLAN_IDS, TASK_TYPE_IDS, planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import type { MySession } from './personal-log';
 import { median } from './stats';
+import { isRealDate } from './validate';
 import type { UsageLogInsert } from './types';
 import { modelKey } from './model-key';
 
@@ -76,7 +77,7 @@ export function summarizeMyUsage(sessions: MySession[], taskLabels: Record<strin
   const out: PlanWindowSummary[] = [];
   for (const entries of byPlanWindow.values()) {
     const first = entries[0];
-    const planName = first.plan === 'other' && first.plan_other ? first.plan_other : planLabel(first.plan);
+    const planName = (first.plan === 'other' && first.plan_other?.trim()) || planLabel(first.plan);
 
     const tasks = new Map<TaskType, UsageLogInsert[]>();
     const models = new Map<string, { label: string; list: UsageLogInsert[] }>();
@@ -143,6 +144,14 @@ export interface ImportResult {
   error: string | null;
 }
 
+function optionalOneOf(v: unknown, allowed: readonly string[]): boolean {
+  return v === undefined || v === null || (typeof v === 'string' && allowed.includes(v));
+}
+
+function optionalNumber(v: unknown): boolean {
+  return v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
+}
+
 function looksLikeSession(s: unknown): s is MySession {
   if (!s || typeof s !== 'object') return false;
   const o = s as Record<string, unknown>;
@@ -160,6 +169,10 @@ function looksLikeSession(s: unknown): s is MySession {
     e.limit_pct > 0 &&
     e.limit_pct <= 100 &&
     typeof e.work_date === 'string' &&
+    isRealDate(e.work_date) &&
+    optionalOneOf(e.outcome, OUTCOME_IDS) &&
+    optionalOneOf(e.bug_type, BUG_TYPE_IDS) &&
+    ['price_usd', 'files_changed', 'lines_changed', 'agent_hours', 'prs', 'parallel_sessions', 'time_to_limit_hours', 'retries_minutes'].every((k) => optionalNumber(e[k])) &&
     optionalString(e.model) &&
     optionalString(e.plan_other)
   );

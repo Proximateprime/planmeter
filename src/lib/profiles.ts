@@ -82,7 +82,8 @@ export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): Tas
       });
     }
     candidates.sort(compareCandidates);
-    const recommended = candidates.find((c) => c.n >= MIN_PROFILE_SAMPLE) ?? null;
+    // Never recommend a model that hasn't got this task done even once.
+    const recommended = candidates.find((c) => c.n >= MIN_PROFILE_SAMPLE && c.successRate > 0) ?? null;
     profiles.push({ taskType: g.taskType, bugType: g.bugType, recommended, candidates });
   }
   profiles.sort((a, b) => a.taskType.localeCompare(b.taskType) || (a.bugType ?? '').localeCompare(b.bugType ?? ''));

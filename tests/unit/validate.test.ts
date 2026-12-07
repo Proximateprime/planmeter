@@ -325,3 +325,15 @@ describe('isLocalRateLimited', () => {
     expect(isLocalRateLimited(timestamps, now)).toBe(false);
   });
 });
+
+describe('harness_other, second look', () => {
+  it('drops a tool name typed under Other once a listed tool is picked', () => {
+    const r = validateUsageLogDraft(baseDraft({ harness: 'claude_code', harnessOther: 'Aider' }), NOW);
+    expect(r.value?.harness_other).toBeNull();
+  });
+
+  it('keeps it with Other', () => {
+    const r = validateUsageLogDraft(baseDraft({ harness: 'other', harnessOther: 'Aider' }), NOW);
+    expect(r.value?.harness_other).toBe('Aider');
+  });
+});

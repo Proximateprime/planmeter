@@ -167,3 +167,23 @@ describe('import checks the known lists', () => {
     expect(result.skipped).toBe(4);
   });
 });
+
+describe('import checks, second look', () => {
+  const file = (entries: unknown[]) =>
+    JSON.stringify({ format: 'planmeter.my-sessions.v1', sessions: entries.map((entry, i) => ({ id: `x${i}`, loggedAtMs: 1, entry })) });
+
+  it('skips sessions with an unknown outcome, a bad date or a non-number measure', () => {
+    const good = session().entry;
+    const result = parseMySessionsImport(
+      file([good, { ...good, outcome: 'yes' }, { ...good, work_date: '2026-02-30' }, { ...good, price_usd: {} }]),
+      [],
+    );
+    expect(result.sessions).toHaveLength(1);
+    expect(result.skipped).toBe(3);
+  });
+
+  it('names a blank custom plan by its plan label', () => {
+    const [s] = summarizeMyUsage([session({ plan: 'other', plan_other: '   ' })]);
+    expect(s.planName.trim()).not.toBe('');
+  });
+});

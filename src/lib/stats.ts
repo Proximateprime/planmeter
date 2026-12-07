@@ -41,26 +41,34 @@ export function iqr(values: number[]): Iqr | null {
 }
 
 const MIN_N_FOR_OUTLIERS = 4;
+/** ln(1.22): the smallest spread the fences assume, about a 22% gap between quartiles. */
+const MIN_LOG_IQR = 0.2;
 
 /**
- * Tukey-fence outlier detection computed on log scale (ln(value + 1)), since
- * the underlying work/limit/price distributions are right-skewed. Returns a
- * boolean array parallel to `values`. Requires at least `MIN_N_FOR_OUTLIERS`
- * values to flag anything (otherwise all false) and ignores non-finite /
- * negative inputs for the purpose of fence computation (flags them false too,
- * since they're out of domain for a log transform).
+ * Tukey-fence outlier detection computed on log scale (ln(value)), since the
+ * underlying work/limit/price distributions are right-skewed. A true log means the
+ * result doesn't depend on the metric's units (0.01 to 0.3 and 10 to 300 are flagged
+ * alike). Returns a boolean array parallel to `values`. Requires at least
+ * `MIN_N_FOR_OUTLIERS` positive values to flag anything; zero, negative and non-finite
+ * values are never flagged, since they're out of domain for a log. When most values
+ * are nearly identical, a floor on the spread keeps ordinary sessions from being
+ * flagged just for differing a little.
  */
 export function tukeyOutliersLogScale(values: number[]): boolean[] {
   const n = values.length;
   if (n < MIN_N_FOR_OUTLIERS) return values.map(() => false);
 
-  const logValues = values.map((v) => (Number.isFinite(v) && v >= 0 ? Math.log(v + 1) : null));
+  const logValues = values.map((v) => (Number.isFinite(v) && v > 0 ? Math.log(v) : null));
   const finiteLogs = logValues.filter((v): v is number => v !== null);
   if (finiteLogs.length < MIN_N_FOR_OUTLIERS) return values.map(() => false);
 
   const bounds = iqr(finiteLogs)!;
-  const lowerFence = bounds.q1 - 1.5 * bounds.iqr;
-  const upperFence = bounds.q3 + 1.5 * bounds.iqr;
+  // A floor on the spread: when most values are nearly the same, plain Tukey fences
+  // shrink to almost nothing and flag ordinary sessions. With the floor, a value has
+  // to be more than about 35% beyond the quartiles to count as an outlier.
+  const spread = Math.max(bounds.iqr, MIN_LOG_IQR);
+  const lowerFence = bounds.q1 - 1.5 * spread;
+  const upperFence = bounds.q3 + 1.5 * spread;
 
   return logValues.map((lv) => (lv === null ? false : lv < lowerFence || lv > upperFence));
 }

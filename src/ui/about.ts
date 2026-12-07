@@ -23,11 +23,13 @@ export function renderAbout(): HTMLElement {
         flag anything outside <code>Q1 &minus; 1.5&times;IQR</code> or
         <code>Q3 + 1.5&times;IQR</code>. Because work and usage data are right-skewed (lots of
         small values, a long tail of large ones), I compute the fences on a
-        <strong>log scale</strong> (<code>ln(value + 1)</code>) so the method isn't fooled by that
-        skew. A plan needs at least 4 entries for a metric before anything gets flagged.
-        Flagged entries are marked in the entries table; "Ignore outliers" (on by default) drops
-        them from the median/IQR calculation so one huge outlier session can't dominate a plan's
-        reputation.
+        <strong>log scale</strong> (<code>ln(value)</code>) so the method isn't fooled by that
+        skew, and gives the same answer whatever the units. When a plan's sessions are nearly
+        identical, the fences keep a minimum width, so a session has to be well over a third
+        beyond the middle half to count. A plan needs at least 4 entries for a metric before
+        anything gets flagged. Flagged entries are marked in the entries table; "Ignore
+        outliers" (on by default) drops them from the median and typical range, and Head to
+        head leaves them out too, so one huge session can't dominate a plan's reputation.
       </p>
 
       <h3>Comparing across usage windows</h3>

@@ -1,3 +1,4 @@
+import { isRealDate } from './validate';
 import { PLAN_IDS, TASK_TYPE_IDS, LIMIT_WINDOW_IDS, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import { DEFAULT_FILTERS, resolveDateRangePreset, type DateRangePreset, type LogFilters } from './filters';
 import { WORK_MEASURE_IDS, type MetricBasis, type WorkMeasure } from './leaderboard';
@@ -97,7 +98,7 @@ export function parseCompareState(params: URLSearchParams, now: Date = new Date(
   const plans = parseCsv<PlanId>(params.get('plans'), PLAN_IDS);
   const taskTypes = parseCsv<TaskType>(params.get('tasks'), TASK_TYPE_IDS);
   const limitWindows = parseCsv<LimitWindow>(params.get('windows'), LIMIT_WINDOW_IDS);
-  const isDate = (v: string | null) => (v !== null && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const isDate = (v: string | null) => (v !== null && isRealDate(v) ? v : null);
   let dateFrom = isDate(params.get('from'));
   let dateTo = isDate(params.get('to'));
   // Dates typed the wrong way round still mean the range between them.

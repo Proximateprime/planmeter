@@ -96,3 +96,12 @@ describe('profileEntries', () => {
     expect(profileEntries([odd, log({})])).toHaveLength(1);
   });
 });
+
+describe('recommendations, second look', () => {
+  it("doesn't recommend a model that failed every session", () => {
+    const logs = [1, 2, 3].map(() => log({ model: 'Model X', outcome: 'failed' }));
+    const [p] = computeTaskProfiles(logs);
+    expect(p.recommended).toBeNull();
+    expect(buildPickerExport(logs).tasks.every((x) => x.recommended_model === null)).toBe(true);
+  });
+});

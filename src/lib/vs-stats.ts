@@ -1,6 +1,6 @@
 import { planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import { MIN_SAMPLE_SIZE, metricValue, type MetricBasis, type WorkMeasure } from './leaderboard';
-import { median } from './stats';
+import { median, tukeyOutliersLogScale } from './stats';
 import type { UsageLog } from './types';
 
 export interface TaskTypeMedian {
@@ -34,7 +34,10 @@ export interface HeadToHead {
 
 function sideStats(logs: UsageLog[], plan: PlanId, measure: WorkMeasure, basis: MetricBasis): HeadToHeadSide {
   const planLogs = logs.filter((l) => l.plan === plan);
-  const values = planLogs.map((l) => metricValue(l, measure, basis)).filter((v): v is number => v !== null);
+  const allValues = planLogs.map((l) => metricValue(l, measure, basis)).filter((v): v is number => v !== null);
+  // Leave out outliers, as the leaderboard does by default, so both pages agree.
+  const outliers = tukeyOutliersLogScale(allValues);
+  const values = allValues.filter((_, i) => !outliers[i]);
 
   const byTaskTypeMap = new Map<string, { taskType: TaskType; limitWindow: LimitWindow; pcts: number[] }>();
   for (const log of planLogs) {
