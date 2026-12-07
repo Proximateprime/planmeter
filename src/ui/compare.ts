@@ -543,7 +543,11 @@ export function renderCompare(): HTMLElement {
     wrap.className = 'card empty-state';
     wrap.innerHTML = `
       <h2>No sessions logged yet. Yours would be the first.</h2>
-      <p>Logging one takes under a minute.</p>
+      <ol class="get-started">
+        <li><a href="${routeHref('skill')}">Give your agent the PlanMeter skill</a> (one file)</li>
+        <li>After a session, it prints a short report</li>
+        <li>Paste it on Log a session and press Save</li>
+      </ol>
       <div class="cta-row" style="justify-content:center;">
         <a class="btn primary" href="${routeHref('log')}">Log a session</a>
         <button class="btn" id="try-example-btn" type="button">Show example data (fake, for layout only)</button>

@@ -120,7 +120,10 @@ Allowed values:
 
 - `limit_window`: 5h, weekly or monthly.
 - `hit_limit`: yes or no. With yes, add `time_to_limit_hours` (hours until the limit ran out).
-- `limit_pct`: a number above 0 and at most 100.
+- `limit_pct`: a number from 0.01 to 100.
+- `agent_hours` is in hours and `retries_minutes` in minutes. If you write a unit instead
+  (`90 min`, `2 days`), PlanMeter converts it.
+- `work_date`: a real date, YYYY-MM-DD.
 - `outcome`: done, partial or failed. `bug_type` only with `task_type: bugfix`.
 
 Then tell the user, in one line: "Paste this into https://planmeter.netlify.app/#/log, check it,
