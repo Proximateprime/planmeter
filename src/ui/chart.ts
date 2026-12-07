@@ -28,7 +28,8 @@ export function renderBarChart(data: BarDatum[], valueFormatter: (v: number) => 
   const svg = svgEl('svg', {
     viewBox: `0 0 ${width} ${height}`,
     role: 'img',
-    'aria-label': title,
+    // A screen reader hears the picture as one image, so give it the values too.
+    'aria-label': [title, ...data.map((d) => `${d.label}: ${valueFormatter(d.value)}${d.lowSample ? ' (low sample)' : ''}`)].join('. '),
   });
 
   const titleNode = document.createElementNS(SVG_NS, 'title');

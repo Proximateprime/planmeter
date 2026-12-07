@@ -212,7 +212,8 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-limitPct">
             <label for="input-limitPct">% of limit used</label>
-            <input type="number" id="input-limitPct" name="limitPct" min="0.01" max="100" step="0.01" />
+            <p class="hint" id="hint-limitPct">How far this session moved your plan's usage meter, for the window on the right.</p>
+            <input type="number" id="input-limitPct" name="limitPct" min="0.01" max="100" step="0.01" inputmode="decimal" aria-describedby="hint-limitPct" />
             <p class="error" id="error-limitPct" hidden></p>
           </div>
           <div class="field" id="field-limitWindow">
@@ -427,7 +428,10 @@ export function renderForm(): HTMLElement {
     }
     for (const el of Array.from(section.querySelectorAll<HTMLElement>('[aria-invalid]'))) {
       el.removeAttribute('aria-invalid');
-      el.removeAttribute('aria-describedby');
+      // Put back the field's own hint, if it has one, in place of the error.
+      const base = el.dataset.describedby;
+      if (base) el.setAttribute('aria-describedby', base);
+      else el.removeAttribute('aria-describedby');
     }
   }
 
@@ -449,7 +453,12 @@ export function renderForm(): HTMLElement {
       fieldEl?.classList.add('has-error');
       for (const input of inputsFor(key)) {
         input.setAttribute('aria-invalid', 'true');
-        if (errorEl && message) input.setAttribute('aria-describedby', errorEl.id);
+        if (errorEl && message) {
+          // Keep the hint alongside the error, so the explanation isn't lost.
+          const base = input.dataset.describedby ?? input.getAttribute('aria-describedby') ?? '';
+          if (base && !base.split(' ').includes(errorEl.id)) input.dataset.describedby = base;
+          input.setAttribute('aria-describedby', [input.dataset.describedby, errorEl.id].filter(Boolean).join(' '));
+        }
       }
     }
     // Take the user to the first problem, in page order.

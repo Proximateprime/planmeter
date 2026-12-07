@@ -1,22 +1,28 @@
-// @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentRoute } from '../../src/ui/router';
+
+// A bare stand-in for the browser's location, so this runs without a DOM library.
+function at(hash: string): void {
+  vi.stubGlobal('window', { location: { hash } });
+}
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('currentRoute', () => {
   it('reads the page from the hash', () => {
-    window.location.hash = '#/vs?a=x';
+    at('#/vs?a=x');
     expect(currentRoute()).toBe('vs');
   });
   it('treats a trailing slash and capitals as the same page', () => {
-    window.location.hash = '#/log/';
+    at('#/log/');
     expect(currentRoute()).toBe('log');
-    window.location.hash = '#/Limits';
+    at('#/Limits');
     expect(currentRoute()).toBe('limits');
   });
   it('falls back to Compare for the root and unknown pages', () => {
-    window.location.hash = '#/';
+    at('#/');
     expect(currentRoute()).toBe('compare');
-    window.location.hash = '#/nope';
+    at('#/nope');
     expect(currentRoute()).toBe('compare');
   });
 });
