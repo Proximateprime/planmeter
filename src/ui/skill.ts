@@ -16,7 +16,7 @@ export function renderSkill(): HTMLElement {
       <ol class="skill-steps">
         <li><strong>Give it to your agent.</strong> Save it as <code>SKILL.md</code> in your agent's skills folder (for Claude Code, <code>~/.claude/skills/planmeter/SKILL.md</code>), or paste it into the chat once.</li>
         <li><strong>Finish a session and say "log this to PlanMeter".</strong> The agent counts its own work from git, fills in your plan and price, and asks you one short question.</li>
-        <li><strong>Paste its report on <a href="${routeHref('log')}">Log a session</a>.</strong> The dashboard checks it, you press Save, and it joins the leaderboard and your <a href="${routeHref('mine')}">My usage</a> page.</li>
+        <li><strong>Paste its report on <a href="${routeHref('log')}">Log a session</a></strong>, or open the link it prints, which fills the form for you. The dashboard checks it, you press Save, and it joins the leaderboard and your <a href="${routeHref('mine')}">My usage</a> page.</li>
       </ol>
       <div class="cta-row">
         <button type="button" class="btn primary" id="skill-copy">Copy the skill</button>
