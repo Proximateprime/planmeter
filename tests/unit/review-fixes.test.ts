@@ -69,6 +69,12 @@ describe('agent report units', () => {
 
   it('leaves an unreadable duration as text so the checks flag it', () => {
     expect(parseDuration('about an hour', 'hours')).toBe('about an hour');
+    expect(parseDuration('1h 30m', 'hours')).toBe('1.5');
+    expect(parseDuration('1 hour and 15 minutes', 'minutes')).toBe('75');
+    expect(parseDuration('1:30', 'hours')).toBe('1.5');
+    expect(parseDuration('1:30', 'minutes')).toBe('1:30');
+    expect(parseDuration('-5 min', 'minutes')).toBe('-5 min');
+    expect(parseDuration('2 weeks', 'hours')).toBe('2 weeks');
   });
 
   it("accepts the form's own window label", () => {

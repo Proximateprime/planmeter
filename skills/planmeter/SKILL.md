@@ -122,7 +122,7 @@ Allowed values:
 - `hit_limit`: yes or no. With yes, add `time_to_limit_hours` (hours until the limit ran out).
 - `limit_pct`: a number from 0.01 to 100.
 - `agent_hours` is in hours and `retries_minutes` in minutes. If you write a unit instead
-  (`90 min`, `2 days`), PlanMeter converts it.
+  (`90 min`, `1h 30m`, `2 days`), PlanMeter converts it.
 - `work_date`: a real date, YYYY-MM-DD.
 - `outcome`: done, partial or failed. `bug_type` only with `task_type: bugfix`.
 

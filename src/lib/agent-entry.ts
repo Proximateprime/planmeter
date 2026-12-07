@@ -121,21 +121,34 @@ const UNIT_PATTERNS: [RegExp, DurationUnit][] = [
 const MINUTES_PER: Record<DurationUnit, number> = { minutes: 1, hours: 60, days: 24 * 60 };
 
 /**
- * Reads a duration like "90 min", "1.5h" or "2 days" and converts it to `target`.
- * A bare number is taken as already being in `target`. Returns the raw text when it
- * can't be read, so the normal checks flag it instead of saving a wrong number.
+ * Reads a duration like "90 min", "1.5h", "2 days", "1h 30m" or (for hours) "1:30" and
+ * converts it to `target`. A bare number is taken as already being in `target`. Returns
+ * the raw text when it can't be read, so the normal checks flag it instead of saving a
+ * wrong number.
  */
 export function parseDuration(raw: string, target: DurationUnit): string {
   const cleaned = raw.trim().replace(/,/g, '');
-  const match = /^(-?\d+(?:\.\d+)?)\s*([a-z]*)\.?$/i.exec(cleaned);
-  if (!match) return cleaned;
-  const amount = Number(match[1]);
-  if (match[2] === '') return match[1];
-  const unit = UNIT_PATTERNS.find(([re]) => re.test(match[2]))?.[1];
-  if (!unit) return cleaned;
-  const converted = (amount * MINUTES_PER[unit]) / MINUTES_PER[target];
-  // Two decimals is what the database keeps.
-  return String(Math.round(converted * 100) / 100);
+  const toTarget = (minutes: number) => String(Math.round((minutes / MINUTES_PER[target]) * 100) / 100); // DB keeps 2 decimals
+
+  if (/^-?\d+(?:\.\d+)?$/.test(cleaned)) return cleaned;
+
+  // h:mm, only where the target is hours (in minutes fields "1:30" could mean m:ss).
+  const clock = /^(\d+):([0-5]\d)$/.exec(cleaned);
+  if (clock && target === 'hours') return toTarget(Number(clock[1]) * 60 + Number(clock[2]));
+
+  // One or more "<number> <unit>" parts: "90 min", "1h 30m", "1 hour and 15 minutes".
+  const parts = cleaned.replace(/\band\b/gi, ' ').match(/\d+(?:\.\d+)?\s*[a-z]+\.?/gi);
+  if (!parts || parts.join('').replace(/\s+/g, '') !== cleaned.replace(/\band\b/gi, '').replace(/\s+/g, '')) {
+    return cleaned;
+  }
+  let minutes = 0;
+  for (const part of parts) {
+    const m = /^(\d+(?:\.\d+)?)\s*([a-z]+)\.?$/i.exec(part)!;
+    const unit = UNIT_PATTERNS.find(([re]) => re.test(m[2]))?.[1];
+    if (!unit) return cleaned;
+    minutes += Number(m[1]) * MINUTES_PER[unit];
+  }
+  return toTarget(minutes);
 }
 
 const DURATION_TARGET: Partial<Record<keyof UsageLogDraft, DurationUnit>> = {
