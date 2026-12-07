@@ -55,7 +55,7 @@ export function renderMine(): HTMLElement {
   const section = document.createElement('section');
   section.className = 'container mine';
   let showExample = false;
-  let notice: { text: string; kind: 'success' | 'error' | 'info' } | null = null;
+  let notice: { text: string; kind: 'success' | 'error' | 'info'; undo?: MySession } | null = null;
 
   function sessions(): MySession[] {
     return showExample ? exampleSessions() : getMySessions();
@@ -99,6 +99,19 @@ export function renderMine(): HTMLElement {
       const banner = document.createElement('div');
       banner.className = `status-banner ${notice.kind}`;
       banner.textContent = notice.text;
+      const removed = notice.undo;
+      if (removed) {
+        const undo = document.createElement('button');
+        undo.type = 'button';
+        undo.className = 'btn btn-small';
+        undo.textContent = 'Undo';
+        undo.addEventListener('click', () => {
+          importMySessions([removed]);
+          notice = null;
+          render();
+        });
+        banner.append(' ', undo);
+      }
       intro.querySelector('#mine-notice')!.appendChild(banner);
     }
 
@@ -228,7 +241,7 @@ export function renderMine(): HTMLElement {
           <td>${escapeHtml(TASK_LABELS[s.entry.task_type] ?? s.entry.task_type)}</td>
           <td>${escapeHtml(s.entry.model ?? '')}</td>
           <td class="num">${pctText(Number(s.entry.limit_pct))} <span class="muted">${escapeHtml(windowLabel(s.entry.limit_window))}</span></td>
-          <td>${showExample ? '' : `<button class="btn btn-small" data-remove-id="${escapeHtml(s.id)}" type="button">Remove</button>`}</td>
+          <td>${showExample ? '' : `<button class="btn btn-small" data-remove-id="${escapeHtml(s.id)}" type="button" aria-label="Remove the ${escapeHtml(TASK_LABELS[s.entry.task_type] ?? s.entry.task_type)} session from ${escapeHtml(s.entry.work_date)}">Remove</button>`}</td>
         </tr>`,
       )
       .join('');
@@ -243,9 +256,12 @@ export function renderMine(): HTMLElement {
     `;
     for (const btn of Array.from(card.querySelectorAll<HTMLButtonElement>('[data-remove-id]'))) {
       btn.addEventListener('click', () => {
-        removeMySession(btn.dataset.removeId!);
-        notice = null;
+        const id = btn.dataset.removeId!;
+        const removed = getMySessions().find((x) => x.id === id);
+        removeMySession(id);
+        notice = removed ? { text: 'Removed one session.', kind: 'info', undo: removed } : null;
         render();
+        section.querySelector<HTMLButtonElement>('#mine-notice button')?.focus();
       });
     }
     return card;
