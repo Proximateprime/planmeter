@@ -44,7 +44,7 @@ The dashboard then does the rest:
    inline SVG bar chart, a paginated raw-entries table, and CSV export. Filters persist in the URL
    and in local storage.
 3. **Head to head** (`/#/vs?a=<plan>&b=<plan>`): pick two plans, see medians side by side — work
-   per $, % of limit by task type, median time-to-limit — with sample sizes and a plain-English
+   per $, % of limit by task type, median time-to-limit for each window — with sample sizes and a plain-English
    "not enough logs yet" line below n = 5. Shareable URL.
 4. **My usage** (`/#/mine`): built only from the sessions you saved in this browser. It shows
    about how many sessions like yours fit in one limit window, which task types and models use
@@ -59,7 +59,7 @@ The dashboard then does the rest:
 - **Median, not mean**, per plan per metric — work output is right-skewed, so the median stays
   representative. The interquartile range (p25–p75) is shown alongside it.
 - **Outliers** are flagged with Tukey fences (`< Q1 − 1.5×IQR` or `> Q3 + 1.5×IQR`), computed on a
-  log scale (`ln(value + 1)`). A plan needs at least 4 entries for a metric before anything gets
+  log scale (`ln(value)`, with a small minimum spread so near-identical entries don't flag the odd one out). A plan needs at least 4 entries for a metric before anything gets
   flagged. "Ignore outliers" (on by default) drops them from the median/IQR math; they're still
   visible (and marked) in the raw entries table.
 - **Cross-window normalization**: to compare "% of limit used" across 5-hour/weekly/monthly
@@ -67,8 +67,8 @@ The dashboard then does the rest:
   window fit in an average month (30.44 days). This is a **ceiling comparison**. `work per $ =
   work / (price × monthlyEquivalentPct / 100)`; entries with price $0 are excluded from per-dollar
   stats.
-- **Time-to-limit** is normalized to hours (days × 24) so entries logged in different units are
-  comparable.
+- **Time-to-limit** is stored in hours (days × 24) and compared only within the same window. The
+  form refuses a time longer than the window itself (5 hours, 7 days, 31 days).
 - **Low-sample plans** (n < 5 for the selected metric) get a "low sample" badge and are ranked
   below plans with enough data; the head-to-head view refuses to show a verdict below that bar.
 - See `src/lib/stats.ts`, `src/lib/normalize.ts`, `src/lib/leaderboard.ts`, `src/lib/time-to-limit.ts`,
@@ -116,8 +116,8 @@ key, via `@supabase/supabase-js` v2.
 
 Vite + TypeScript (vanilla, no framework), `@supabase/supabase-js` v2, self-hosted IBM Plex
 Sans/Mono via `@fontsource`, Vitest (unit tests), Playwright + Chromium (e2e tests, Supabase
-mocked via `page.route` for determinism). Hash-based routing (`#/`, `#/log`, `#/about`, `#/vs`,
-`#/privacy`).
+mocked via `page.route` for determinism). Hash-based routing (`#/`, `#/log`, `#/mine`, `#/vs`,
+`#/profiles`, `#/limits`, `#/skill`, `#/about`, `#/privacy`).
 
 ## Running locally
 
