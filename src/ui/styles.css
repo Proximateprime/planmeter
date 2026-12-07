@@ -1178,3 +1178,7 @@ main:focus {
   gap: 0.75rem;
   align-items: center;
 }
+
+[tabindex="-1"]:focus {
+  outline: none;
+}

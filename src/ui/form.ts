@@ -1,7 +1,7 @@
 import { BUG_TYPES, EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, OUTCOMES, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
 import { checkAgentEntry, parseAgentEntry, type EntryCheck } from '../lib/agent-entry';
 import { escapeHtml } from '../lib/safe-dom';
-import { insertUsageLog } from '../lib/api';
+import { friendlySaveError, insertUsageLog } from '../lib/api';
 import { addMySession, getMySessions } from '../lib/personal-log';
 import {
   isHoneypotTriggered,
@@ -502,7 +502,7 @@ export function renderForm(): HTMLElement {
   function showSuccessState(): void {
     section.innerHTML = `<div class="card"></div>`;
     section.querySelector('.card')!.innerHTML = `
-      <h2>Saved</h2>
+      <h2 tabindex="-1">Saved</h2>
       <div class="status-banner success">
         Your session is in. It'll show up in the comparison view right away.
       </div>
@@ -512,9 +512,13 @@ export function renderForm(): HTMLElement {
       </div>
     `;
     section.querySelector('#log-another-btn')!.addEventListener('click', () => {
-      section.replaceWith(renderForm());
+      const next = renderForm();
+      section.replaceWith(next);
       window.scrollTo({ top: 0 });
+      next.querySelector<HTMLElement>('#agent-paste')?.focus({ preventScroll: true });
     });
+    // The form just vanished; tell screen readers and keyboards where they are now.
+    section.querySelector<HTMLElement>('h2')?.focus();
   }
 
   form.addEventListener('submit', (e) => {
@@ -526,8 +530,15 @@ export function renderForm(): HTMLElement {
     const honeypotValue = honeypotInput.value;
 
     // Bots: pretend success, do nothing else.
-    if (isHoneypotTriggered(honeypotValue) || isSubmittedTooFast(formRenderedAt, submittedAt)) {
+    if (isHoneypotTriggered(honeypotValue)) {
       showSuccessState();
+      return;
+    }
+    // A person who pastes a report and presses Save straight away can beat the
+    // 3-second bot check. Faking success there would drop their session without a
+    // word, so say so and let them press Save again.
+    if (isSubmittedTooFast(formRenderedAt, submittedAt)) {
+      setStatus('That was quick. Check the details, then press Save again.', 'info');
       return;
     }
 
@@ -564,7 +575,7 @@ export function renderForm(): HTMLElement {
       })
       .catch((err) => {
         submitBtn.disabled = false;
-        setStatus(err instanceof Error ? err.message : 'Something went wrong saving your session.', 'error');
+        setStatus(friendlySaveError(err instanceof Error ? err.message : String(err)), 'error');
       });
   });
 
