@@ -42,4 +42,12 @@ describe('example data dates and limits', () => {
       expect(row.limit_pct).toBeLessThanOrEqual(100);
     }
   });
+
+  it('only uses models and tools a plan actually offers', () => {
+    for (const row of generateExampleData(500)) {
+      if (row.plan.startsWith('claude') && row.model) expect(['Opus', 'Sonnet', 'Haiku']).toContain(row.model);
+      if (row.plan === 'supergrok' && row.model) expect(row.model).toBe('Grok');
+      if (row.plan.startsWith('chatgpt') && row.harness) expect(row.harness).toBe('codex_cli');
+    }
+  });
 });

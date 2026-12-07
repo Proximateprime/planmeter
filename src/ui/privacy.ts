@@ -13,7 +13,7 @@ export function renderPrivacy(): HTMLElement {
         When you log a session: the plan, price, model, effort level, tool/harness, task type,
         whether it got done and the kind of bug (if you logged those),
         work measures (files/lines/hours/PRs), % of limit used and its window, how long the
-        limit lasted (if you logged that), retry/fix-up minutes, the date, and an optional note.
+        limit lasted (if you logged that), how many sessions ran at once, retry/fix-up minutes, the date, and an optional note.
         There are no accounts, no names, no emails collected on the log form. A report pasted
         from your agent is read in your browser, and only the fields above are saved.
       </p>
