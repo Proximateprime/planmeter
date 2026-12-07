@@ -24,14 +24,18 @@ https://planmeter.netlify.app/#/log, checks it, and saves it to the leaderboard.
 
 ## Step 1: Measure the work
 
-Work out where this session started (the first commit you made, the commit the user started
-from, or the start of today if unsure), then measure from there to now. Run what your tools
-allow; skip what they don't.
+Work out the commit this session started from: the commit the user was on when you began,
+which is the one just before your first commit (`<your-first-commit>^`). If you can't tell,
+use the last commit from before today: `git rev-list -1 --before="today 00:00" HEAD`. Then
+measure from there to now. Run what your tools allow; skip what they don't.
 
-- `files_changed` and `lines_changed`: from `git diff --shortstat <start>` (counting uncommitted
-  work too). `lines_changed` is insertions plus deletions.
-- `prs`: pull requests merged during this session, e.g. `gh pr list --state merged --author @me`
-  limited to today. Use 0 only if you checked and there were none.
+- `files_changed` and `lines_changed`: from `git diff --shortstat <start>` (this counts
+  uncommitted work too). `lines_changed` is insertions plus deletions. Leave lockfiles and
+  generated files out, since they aren't work, for example
+  `git diff --shortstat <start> -- . ':(exclude)package-lock.json' ':(exclude)yarn.lock' ':(exclude)pnpm-lock.yaml'`.
+- `prs`: pull requests merged during this session, for example
+  `gh pr list --state merged --author @me --search "merged:>=<work_date>"`. Use 0 only if you
+  checked and there were none.
 - `agent_hours`: how long you (the agent) were actually working this session, in hours,
   rounded to a quarter hour. Leave it out if you can't tell.
 - `retries_minutes`: minutes spent redoing or fixing your own output, if you know.
