@@ -17,6 +17,7 @@ import {
   type TaskType,
 } from '../config/plans';
 import { todayLocalDateString } from './local-date';
+import { WINDOW_MAX_HOURS } from './time-to-limit';
 import { windowsPerMonth } from './normalize';
 import type { UsageLog } from './types';
 
@@ -130,7 +131,8 @@ export function generateExampleData(count = 40, seed = 42, today: string = today
       harness_other: null,
       parallel_sessions: rand() < 0.3 ? Math.round(1 + rand() * 3) : null,
       hit_limit: hitLimit,
-      time_to_limit_hours: hitLimit ? Math.round((1 + rand() * 120) * 10) / 10 : null,
+      // The limit can't outlast its own window: at most 5 hours, a week or a month.
+      time_to_limit_hours: hitLimit ? Math.round((0.1 + 0.9 * rand()) * WINDOW_MAX_HOURS[limitWindow] * 10) / 10 : null,
       retries_minutes: rand() < 0.4 ? Math.round(rand() * 60) : null,
       outcome: rand2() < 0.8 ? (OUTCOME_IDS[Math.floor(rand2() * OUTCOME_IDS.length)] as Outcome) : null,
       bug_type: taskType === 'bugfix' ? (BUG_TYPE_IDS[Math.floor(rand2() * BUG_TYPE_IDS.length)] as BugType) : null,

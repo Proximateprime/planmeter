@@ -57,10 +57,23 @@ describe('computeHeadToHead', () => {
       makeLog({ plan: 'devin', hit_limit: false, time_to_limit_hours: null }),
     ];
     const result = computeHeadToHead(logs, 'claude_max_20x', 'devin', 'files_changed', 'perDollar');
-    expect(result.b.medianTimeToLimitHours).toBe(15);
-    expect(result.b.nTimeToLimit).toBe(2);
+    expect(result.b.timeToLimitByWindow).toEqual([{ limitWindow: 'monthly', medianHours: 15, n: 2 }]);
     expect(result.b.nHitLimit).toBe(2);
     expect(result.b.nDidNotHitLimit).toBe(1);
+  });
+
+  it('keeps time-to-limit medians apart by limit window', () => {
+    const logs = [
+      makeLog({ plan: 'devin', limit_window: '5h', hit_limit: true, time_to_limit_hours: 3 }),
+      makeLog({ plan: 'devin', limit_window: '5h', hit_limit: true, time_to_limit_hours: 4 }),
+      makeLog({ plan: 'devin', limit_window: 'weekly', hit_limit: true, time_to_limit_hours: 100 }),
+    ];
+    const result = computeHeadToHead(logs, 'claude_max_20x', 'devin', 'files_changed', 'perDollar');
+    expect(result.b.timeToLimitByWindow).toEqual([
+      { limitWindow: '5h', medianHours: 3.5, n: 2 },
+      { limitWindow: 'weekly', medianHours: 100, n: 1 },
+    ]);
+    expect(result.a.timeToLimitByWindow).toEqual([]);
   });
 
   it('breaks down median % of limit by task type', () => {

@@ -114,7 +114,19 @@ describe('validation matches the database', () => {
   it('caps days at the 2000-hour database limit', () => {
     const draft = { ...base, limitOutcome: 'hit' as const, timeToLimitUnit: 'days' as const };
     expect(validateUsageLogDraft({ ...draft, timeToLimitValue: '84' }, now).errors.timeToLimitValue).toBeDefined();
-    expect(validateUsageLogDraft({ ...draft, timeToLimitValue: '83' }, now).valid).toBe(true);
+  });
+
+  it("refuses a limit that outlasts its own window", () => {
+    const hit = { ...base, limitOutcome: 'hit' as const, timeToLimitUnit: 'hours' as const };
+    const fiveHour = { ...hit, limitWindow: '5h' };
+    expect(validateUsageLogDraft({ ...fiveHour, timeToLimitValue: '5' }, now).valid).toBe(true);
+    expect(validateUsageLogDraft({ ...fiveHour, timeToLimitValue: '6' }, now).errors.timeToLimitValue).toMatch(/5-hour window/);
+    const weekly = { ...hit, limitWindow: 'weekly', timeToLimitUnit: 'days' as const };
+    expect(validateUsageLogDraft({ ...weekly, timeToLimitValue: '7' }, now).valid).toBe(true);
+    expect(validateUsageLogDraft({ ...weekly, timeToLimitValue: '8' }, now).errors.timeToLimitValue).toMatch(/weekly/);
+    const monthly = { ...hit, limitWindow: 'monthly', timeToLimitUnit: 'days' as const };
+    expect(validateUsageLogDraft({ ...monthly, timeToLimitValue: '31' }, now).valid).toBe(true);
+    expect(validateUsageLogDraft({ ...monthly, timeToLimitValue: '32' }, now).errors.timeToLimitValue).toMatch(/monthly/);
   });
 });
 

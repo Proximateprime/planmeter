@@ -193,12 +193,14 @@ export function renderVs(): HTMLElement {
         label: 'Median work per $ (monthly)',
         values: sides.map((s) => formatNumber(s.medianWorkPerDollar)),
       },
-      {
-        label: 'Median time the limit lasted',
-        values: sides.map((s) =>
-          s.nTimeToLimit > 0 ? `${formatTimeToLimit(s.medianTimeToLimitHours)} <span class="muted">(${sessions(s.nTimeToLimit)})</span>` : '—',
-        ),
-      },
+      // One row per limit window, since a 5-hour window and a week can't share a median.
+      ...LIMIT_WINDOWS.filter((w) => sides.some((s) => s.timeToLimitByWindow.some((t) => t.limitWindow === w.id))).map((w) => ({
+        label: `Median time the limit lasted (${w.label.toLowerCase()})`,
+        values: sides.map((s) => {
+          const t = s.timeToLimitByWindow.find((x) => x.limitWindow === w.id);
+          return t ? `${formatTimeToLimit(t.medianHours)} <span class="muted">(${sessions(t.n)})</span>` : '—';
+        }),
+      })),
       {
         label: "Didn't hit the limit",
         values: sides.map((s) => (s.nHitLimit + s.nDidNotHitLimit > 0 ? `${s.nDidNotHitLimit} of ${s.nHitLimit + s.nDidNotHitLimit}` : '—')),

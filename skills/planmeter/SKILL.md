@@ -119,7 +119,7 @@ note: Added a settings page with tests
 Allowed values:
 
 - `limit_window`: 5h, weekly or monthly.
-- `hit_limit`: yes or no. With yes, add `time_to_limit_hours` (hours until the limit ran out).
+- `hit_limit`: yes or no. With yes, add `time_to_limit_hours` (hours until the limit ran out, so at most 5 for a 5-hour window, 168 for weekly, 744 for monthly).
 - `limit_pct`: a number from 0.01 to 100.
 - `agent_hours` is in hours and `retries_minutes` in minutes. If you write a unit instead
   (`90 min`, `1h 30m`, `2 days`), PlanMeter converts it.
