@@ -3,7 +3,7 @@ import { fetchUsageLogs } from '../lib/api';
 import { toCsv } from '../lib/csv';
 import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows';
 import { generateExampleData } from '../lib/example-data';
-import { DEFAULT_FILTERS, filterLogs, resolveDateRangePreset, type DateRangePreset, type LogFilters } from '../lib/filters';
+import { DEFAULT_FILTERS, filterLogs, filterToMyPlans, resolveDateRangePreset, type DateRangePreset, type LogFilters } from '../lib/filters';
 import {
   MIN_SAMPLE_SIZE,
   WORK_MEASURES,
@@ -196,10 +196,7 @@ export function renderCompare(): HTMLElement {
   function sourceLogs(): UsageLog[] {
     let logs = state.showExample ? generateExampleData(EXAMPLE_ROWS) : state.logs ?? [];
     if (state.myPlansOnly) {
-      const mine = getMySessions().map((s) => s.entry);
-      const myPlans = new Set(mine.filter((e) => e.plan !== 'other').map((e) => e.plan));
-      const myOtherNames = new Set(mine.filter((e) => e.plan === 'other').map((e) => (e.plan_other ?? '').trim().toLowerCase()));
-      logs = logs.filter((l) => (l.plan === 'other' ? myOtherNames.has((l.plan_other ?? '').trim().toLowerCase()) : myPlans.has(l.plan)));
+      logs = filterToMyPlans(logs, getMySessions().map((s) => s.entry));
     }
     return logs;
   }

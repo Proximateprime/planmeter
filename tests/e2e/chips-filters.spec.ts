@@ -14,6 +14,7 @@ test('plan chips filter the entries table, including on a mobile viewport', asyn
   await page.locator('#filters-toggle').click(); // filters start folded away on a phone
   await page.locator('#chip-plans-devin').check();
   await expect(page.getByRole('heading', { name: /Entries \(1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '1 session match.' })).toHaveCount(1);
 
   await page.locator('#chip-plans-devin').uncheck();
   await expect(page.getByRole('heading', { name: /Entries \(2\)/ })).toBeVisible();

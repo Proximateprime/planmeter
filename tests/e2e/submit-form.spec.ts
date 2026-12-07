@@ -97,6 +97,7 @@ test('a report link fills the form and clears the address bar, without saving', 
   await page.goto('/#/log?plan=claude_pro&task_type=feature&files_changed=3&limit_pct=7&limit_window=5h');
   await expect(page.locator('#input-plan')).toHaveValue('claude_pro');
   await expect(page.locator('#input-filesChanged')).toHaveValue('3');
+  await expect(page.locator('#input-priceUsd')).toHaveValue('20'); // no price in the link: the plan's list price
   await expect(page).toHaveURL(/#\/log$/);
   expect(inserts).toHaveLength(0);
 });

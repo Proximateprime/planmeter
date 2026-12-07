@@ -55,3 +55,17 @@ export function filterLogs(logs: UsageLog[], filters: LogFilters): UsageLog[] {
     return true;
   });
 }
+
+/**
+ * "My plans only": keeps logs on plans the person has logged themselves. Custom (Other)
+ * plans match by their typed name, ignoring case and spaces at the ends.
+ */
+export function filterToMyPlans<T extends Pick<UsageLog, 'plan' | 'plan_other'>>(
+  logs: T[],
+  mine: { plan: PlanId; plan_other?: string | null }[],
+): T[] {
+  const name = (n: string | null | undefined) => (n ?? '').trim().toLowerCase();
+  const myPlans = new Set(mine.filter((e) => e.plan !== 'other').map((e) => e.plan));
+  const myOtherNames = new Set(mine.filter((e) => e.plan === 'other').map((e) => name(e.plan_other)));
+  return logs.filter((l) => (l.plan === 'other' ? myOtherNames.has(name(l.plan_other)) : myPlans.has(l.plan)));
+}
