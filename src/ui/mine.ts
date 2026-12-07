@@ -16,6 +16,7 @@ import { routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
 import { todayLocalDateString, formatShortDate } from '../lib/local-date';
 
+const STORAGE_FAILED = "This browser wouldn't save the change. Its storage may be full or turned off (private browsing does this in some browsers).";
 const TASK_LABELS: Record<string, string> = Object.fromEntries(TASK_TYPES.map((t) => [t.id, t.label]));
 const windowLabel = (id: string) => (LIMIT_WINDOWS.find((w) => w.id === id)?.label ?? id).toLowerCase();
 /** The window as a noun for "fit in one ...": "5-hour window", "weekly window". */
@@ -114,8 +115,7 @@ export function renderMine(): HTMLElement {
         undo.className = 'btn btn-small';
         undo.textContent = 'Undo';
         undo.addEventListener('click', () => {
-          importMySessions([removed]);
-          notice = null;
+          notice = importMySessions([removed]) ? null : { text: STORAGE_FAILED, kind: 'error' };
           render();
         });
         banner.append(' ', undo);
@@ -149,7 +149,11 @@ export function renderMine(): HTMLElement {
         if (result.error) {
           notice = { text: result.error, kind: 'error' };
         } else {
-          importMySessions(result.sessions);
+          if (!importMySessions(result.sessions)) {
+            notice = { text: STORAGE_FAILED, kind: 'error' };
+            render();
+            return;
+          }
           const skipped = result.skipped > 0 ? ` Skipped ${result.skipped} already here or unreadable.` : '';
           notice = {
             text: `Loaded ${result.sessions.length} session${result.sessions.length === 1 ? '' : 's'}.${skipped}`,
@@ -277,8 +281,8 @@ export function renderMine(): HTMLElement {
       btn.addEventListener('click', () => {
         const id = btn.dataset.removeId!;
         const removed = getMySessions().find((x) => x.id === id);
-        removeMySession(id);
-        notice = removed ? { text: 'Removed one session.', kind: 'info', undo: removed } : null;
+        if (!removeMySession(id)) notice = { text: STORAGE_FAILED, kind: 'error' };
+        else notice = removed ? { text: 'Removed one session.', kind: 'info', undo: removed } : null;
         render();
         section.querySelector<HTMLButtonElement>('#mine-notice button')?.focus();
       });
