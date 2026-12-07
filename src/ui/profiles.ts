@@ -113,7 +113,7 @@ export function renderProfiles(): HTMLElement {
     const exportCard = document.createElement('div');
     exportCard.className = 'card';
     exportCard.innerHTML = `
-      <h3>Use this in a model picker</h3>
+      <h2 class="h3">Use this in a model picker</h2>
       <p class="muted">
         Download these profiles as JSON for a model picker or an agent (for example T3 Code or a
         Grok bot) to choose a model per task. ${showExample ? 'This one is the made-up example data, marked as such inside the file.' : `Based on ${profileEntries(logs).length} sessions with an outcome.`}

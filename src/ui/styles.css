@@ -6,11 +6,13 @@
   --brand: #0e7c66;
   --brand-hover: #0b6352;
   --brand-tint: #e7f4f0;
-  --accent-warn: #b45309;
+  --accent-warn: #9a4a0a;
   --accent-warn-bg: #fdf0e1;
   --bg: #f6f7f4;
   --surface: #ffffff;
   --border: #e3e5e0;
+  /* Form field outlines need 3:1 against the card (WCAG 1.4.11); --border is for dividers. */
+  --field-border: #8a8f98;
   --danger: #b3261e;
   --danger-bg: #fdecea;
   --success: #0e7c66;
@@ -237,7 +239,8 @@ h2 {
   margin: 0 0 0.75rem;
 }
 
-h3 {
+h3,
+h2.h3 {
   font-size: 1.05rem;
   margin: 1.25rem 0 0.5rem;
 }
@@ -282,7 +285,7 @@ textarea {
   width: 100%;
   padding: 0.6rem 0.6rem;
   min-height: 40px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   background: var(--bg);
   color: var(--ink);
@@ -464,6 +467,10 @@ td {
   padding: 0.5rem 0.6rem;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+}
+
+tbody th[scope='row'] {
+  font-weight: 400;
 }
 
 tbody tr:hover {
@@ -779,6 +786,9 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .filters-card .chip {
     transition: none;
+  }
+  .skeleton-row {
+    animation: none;
   }
 }
 
@@ -1158,7 +1168,7 @@ input.visually-hidden:focus-visible + label.btn {
 
 .mine-stats .stat-label {
   font-size: 0.82rem;
-  color: var(--muted);
+  color: var(--body);
 }
 
 .mine-headline {

@@ -461,7 +461,7 @@ export function renderForm(): HTMLElement {
     // Bring the result into view and move focus there too, so Tab carries on into the
     // filled form rather than jumping back up to the paste box.
     statusEl.setAttribute('tabindex', '-1');
-    statusEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    statusEl.scrollIntoView({ behavior: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     statusEl.focus({ preventScroll: true });
   }
   section.querySelector('#agent-paste-btn')!.addEventListener('click', fillFromReport);
