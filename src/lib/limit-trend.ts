@@ -3,6 +3,7 @@ import { measureValue, type WorkMeasure } from './leaderboard';
 import { monthlyEquivalentPct } from './normalize';
 import { median } from './stats';
 import type { UsageLog } from './types';
+import { todayLocalDateString } from './local-date';
 
 /**
  * Has a plan's limit changed? If the same amount of work starts eating more of
@@ -55,7 +56,9 @@ export function weekStart(date: string): string {
 }
 
 export function computeLimitTrend(logs: UsageLog[], plan: PlanId, measure: WorkMeasure, now: Date = new Date()): LimitTrend {
-  const today = Math.floor(now.getTime() / 86400000);
+  // Count days in the visitor's own calendar, like work_date is, not UTC's: in the
+  // evening in the Americas the UTC day has already turned over.
+  const today = dayNumber(todayLocalDateString(now));
   const points: { day: number; week: string; value: number }[] = [];
   for (const log of logs) {
     if (log.plan !== plan) continue;
