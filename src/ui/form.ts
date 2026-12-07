@@ -272,6 +272,7 @@ export function renderForm(): HTMLElement {
   const statusEl = section.querySelector<HTMLElement>('#form-status')!;
   // Messages after pressing Save go beside the button, where the person is looking.
   const saveStatusEl = section.querySelector<HTMLElement>('#save-status')!;
+  let attempt = 0;
   const planSelect = section.querySelector<HTMLSelectElement>('#input-plan')!;
   const planOtherField = section.querySelector<HTMLElement>('#field-planOther')!;
   const planOtherInput = section.querySelector<HTMLInputElement>('#input-planOther')!;
@@ -351,8 +352,9 @@ export function renderForm(): HTMLElement {
     const parsed = parseAgentEntry(pasteInput.value, todayLocalDateString());
     showChecks(checkAgentEntry(parsed, new Date()));
     if (!parsed.found) return;
-    // Red marks from an earlier Save belong to the old values, not the ones about to be filled in.
+    // Red marks and Save messages from earlier belong to the old values, not the ones about to be filled in.
     clearErrors();
+    setSaveStatus('');
     const d = parsed.draft;
     planSelect.value = d.plan;
     planOtherInput.value = d.planOther;
@@ -427,7 +429,7 @@ export function renderForm(): HTMLElement {
       const errors = validateUsageLogDraft(readDraft(), new Date()).errors;
       const n = Object.keys(errors).length;
       if (n > 0) {
-        showErrors(errors);
+        showErrors(errors, false); // focus goes to the summary below, not jumping down and back
         setStatus(`Filled in, but ${n === 1 ? '1 field needs' : `${n} fields need`} fixing before you can save. ${n === 1 ? "It's" : "They're"} marked in red below.`, 'error');
       } else {
         setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
@@ -459,7 +461,7 @@ export function renderForm(): HTMLElement {
   });
 
   function clearErrors(): void {
-    for (const el of Array.from(section.querySelectorAll<HTMLElement>('.error'))) {
+    for (const el of Array.from(section.querySelectorAll<HTMLElement>('p.error'))) {
       el.hidden = true;
       el.textContent = '';
     }
@@ -482,7 +484,7 @@ export function renderForm(): HTMLElement {
     return Array.from(section.querySelectorAll<HTMLElement>(`#field-${key} input`));
   }
 
-  function showErrors(errors: FieldErrors): void {
+  function showErrors(errors: FieldErrors, focusFirst = true): void {
     for (const [key, message] of Object.entries(errors)) {
       const errorEl = section.querySelector<HTMLElement>(`#error-${key}`);
       const fieldEl = section.querySelector<HTMLElement>(`#field-${key}`);
@@ -501,6 +503,7 @@ export function renderForm(): HTMLElement {
         }
       }
     }
+    if (!focusFirst) return;
     // Take the user to the first problem, in page order.
     const first = Array.from(section.querySelectorAll<HTMLElement>('[aria-invalid="true"]')).find(
       (el) => !el.closest('[hidden]'),
@@ -521,9 +524,9 @@ export function renderForm(): HTMLElement {
     target.appendChild(banner);
   }
 
-  function setSaveStatus(message: string, kind: 'error' | 'success' | 'info' | '' = ''): void {
+  function setSaveStatus(message: string, kind: 'error' | 'success' | 'info' | '' = '', scroll = true): void {
     setStatus(message, kind, saveStatusEl);
-    if (message) saveStatusEl.scrollIntoView?.({ block: 'nearest' });
+    if (message && scroll) saveStatusEl.scrollIntoView?.({ block: 'nearest' });
   }
 
   function readDraft(): UsageLogDraft {
@@ -619,16 +622,21 @@ export function renderForm(): HTMLElement {
       return;
     }
 
+    // Each press is one attempt. A late answer to an attempt that already gave up must not
+    // unlock Save or overwrite the message while a newer attempt is still running.
+    const mine = ++attempt;
     submitBtn.disabled = true;
     setSaveStatus('Saving…', 'info');
     // Say so when the database is slow, rather than leaving "Saving…" up with no word. Save stays
     // off until it answers, because pressing it again could save the session twice.
     const slowTimer = setTimeout(() => {
-      setSaveStatus('Still saving. The database is slow to answer; this page will update when it does.', 'info');
+      // No scroll: they may have scrolled up to check something while waiting.
+      if (mine === attempt) setSaveStatus('Still saving. The database is slow to answer; this page will update when it does.', 'info', false);
     }, 15000);
     // On a dropped connection the request can hang for good. Give Save back after a while,
     // with a warning, rather than leaving the person stuck with a reload as the only way out.
     const giveUpTimer = setTimeout(() => {
+      if (mine !== attempt) return;
       submitBtn.disabled = false;
       setSaveStatus(
         "Couldn't confirm the save: no answer from the database. Check the Compare page for your session before pressing Save again, so it isn't logged twice.",
@@ -642,18 +650,23 @@ export function renderForm(): HTMLElement {
         clearTimeout(giveUpTimer);
       })
       .then((res) => {
-        submitBtn.disabled = false;
         if (res.ok) {
+          // A late success still counts, even from an attempt that gave up: that row was saved.
           recordSubmissionTimestamp(submittedAt);
           const keptHere = result.value ? addMySession(res.id ?? `local-${submittedAt}`, result.value, submittedAt) : false;
           showSuccessState(keptHere);
-        } else if (res.rateLimited) {
+          return;
+        }
+        if (mine !== attempt) return;
+        submitBtn.disabled = false;
+        if (res.rateLimited) {
           setSaveStatus(res.errorMessage ?? 'Rate limited.', 'info');
         } else {
           setSaveStatus(res.errorMessage ?? 'Something went wrong saving your session. Please try again.', 'error');
         }
       })
       .catch((err) => {
+        if (mine !== attempt) return;
         submitBtn.disabled = false;
         setSaveStatus(friendlySaveError(err instanceof Error ? err.message : String(err)), 'error');
       });
