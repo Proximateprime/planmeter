@@ -13,6 +13,14 @@ export const MIN_PROFILE_SAMPLE = 3;
 
 const OUTCOME_SCORE: Record<string, number> = { done: 1, partial: 0.5, failed: 0 };
 
+/**
+ * Ranking pulls each model's success rate toward a neutral 50% by this many imaginary
+ * sessions, so 3 lucky runs don't outrank 50 mostly good ones. The shown success rate is
+ * still the plain one.
+ */
+export const RANKING_PRIOR_SESSIONS = 3;
+const RANKING_PRIOR_RATE = 0.5;
+
 /** Case- and spacing-insensitive key for free-text model names. */
 export function modelKey(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -23,6 +31,8 @@ export interface ProfileCandidate {
   n: number;
   /** Mean outcome score: done = 1, partial = 0.5, failed = 0. */
   successRate: number;
+  /** Success rate pulled toward 50% for small samples; what the ranking uses. */
+  rankingScore: number;
   failed: number;
   /** Median monthly-equivalent % of the plan limit one session used. Lower is cheaper. */
   medianMonthlyLimitPct: number | null;
@@ -62,10 +72,12 @@ export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): Tas
     const candidates: ProfileCandidate[] = [];
     for (const entries of g.byModel.values()) {
       const scores = entries.map((e) => OUTCOME_SCORE[e.outcome!]);
+      const total = scores.reduce((a, b) => a + b, 0);
       candidates.push({
         model: mostCommonSpelling(entries.map((e) => e.model!.trim())),
         n: entries.length,
-        successRate: scores.reduce((a, b) => a + b, 0) / scores.length,
+        successRate: total / scores.length,
+        rankingScore: (total + RANKING_PRIOR_SESSIONS * RANKING_PRIOR_RATE) / (scores.length + RANKING_PRIOR_SESSIONS),
         failed: entries.filter((e) => e.outcome === 'failed').length,
         medianMonthlyLimitPct: median(entries.map((e) => monthlyEquivalentPct(e.limit_pct, e.limit_window))),
       });
@@ -78,12 +90,12 @@ export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): Tas
   return profiles;
 }
 
-/** Enough data first, then higher success, then cheaper on the limit, then more data. */
+/** Enough data first, then higher (sample-adjusted) success, then cheaper on the limit, then more data. */
 function compareCandidates(a: ProfileCandidate, b: ProfileCandidate): number {
   const aOk = a.n >= MIN_PROFILE_SAMPLE ? 1 : 0;
   const bOk = b.n >= MIN_PROFILE_SAMPLE ? 1 : 0;
   if (aOk !== bOk) return bOk - aOk;
-  if (b.successRate !== a.successRate) return b.successRate - a.successRate;
+  if (b.rankingScore !== a.rankingScore) return b.rankingScore - a.rankingScore;
   const aCost = a.medianMonthlyLimitPct ?? Infinity;
   const bCost = b.medianMonthlyLimitPct ?? Infinity;
   if (aCost !== bCost) return aCost - bCost;
@@ -111,6 +123,7 @@ export function buildPickerExport(logs: UsageLog[], now: Date = new Date()) {
     min_sample: MIN_PROFILE_SAMPLE,
     notes:
       'Self-reported by PlanMeter users. success_rate: done=1, partial=0.5, failed=0. ' +
+      `ranking_score: success_rate pulled toward 0.5 by ${RANKING_PRIOR_SESSIONS} imaginary sessions, so small samples rank lower; candidates are sorted by it. ` +
       'median_monthly_limit_pct: share of a month of plan limit one session used (lower is cheaper).',
     tasks: profiles.map((p) => ({
       task_type: p.taskType,
@@ -120,6 +133,7 @@ export function buildPickerExport(logs: UsageLog[], now: Date = new Date()) {
         model: c.model,
         n: c.n,
         success_rate: round(c.successRate, 3),
+        ranking_score: round(c.rankingScore, 3),
         failed: c.failed,
         median_monthly_limit_pct: c.medianMonthlyLimitPct === null ? null : round(c.medianMonthlyLimitPct, 4),
       })),

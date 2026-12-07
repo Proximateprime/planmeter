@@ -19,7 +19,8 @@ shown with Copy and Download buttons at `/#/skill`. See `skills/README.md`.
 The dashboard then does the rest:
 
 - **Best model per task** (`/#/profiles`): from sessions that report an outcome, which model gets
-  each task type (and each kind of bug) done, ties broken by limit cost. Downloadable as a
+  each task type (and each kind of bug) done. Ranking pulls small samples toward 50% so a few
+  lucky runs don't win; ties are broken by limit cost. Downloadable as a
   `planmeter.profiles.v1` JSON file for a model picker such as T3 Code or a Grok bot.
 - **Limit changes** (`/#/limits`): per plan, work per 1% of a month's limit over the last 14
   days vs the 60 days before. A drop of 25% or more reads as "tighter".

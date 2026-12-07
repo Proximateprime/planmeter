@@ -64,6 +64,16 @@ describe('computeTaskProfiles', () => {
     expect(computeTaskProfiles(tie)[0].recommended?.model).toBe('B');
   });
 
+  it('does not let a few lucky sessions outrank many good ones', () => {
+    const logsSmall = [
+      ...[1, 2, 3].map(() => log({ model: 'Lucky' })),
+      ...Array.from({ length: 20 }, (_, i) => log({ model: 'Steady', outcome: i === 0 ? 'failed' : 'done' })),
+    ];
+    const [p] = computeTaskProfiles(logsSmall);
+    expect(p.candidates.find((c) => c.model === 'Lucky')!.successRate).toBe(1);
+    expect(p.recommended?.model).toBe('Steady');
+  });
+
   it('exports a picker document', () => {
     const doc = buildPickerExport(logs, new Date('2026-12-06T00:00:00Z'));
     expect(doc.schema).toBe('planmeter.profiles.v1');
