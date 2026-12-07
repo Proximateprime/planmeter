@@ -55,7 +55,7 @@ export function renderProfiles(): HTMLElement {
     const intro = document.createElement('div');
     intro.className = 'card';
     intro.innerHTML = `
-      <h1 class="page-title">Best model for each kind of task</h1>
+      <h1 class="page-title">Best model for each task</h1>
       <p class="muted">
         Built from sessions that say whether the job got done. The
         <a href="${routeHref('skill')}">agent skill</a> reports that for you. A model needs

@@ -5,7 +5,7 @@ export function renderAbout(): HTMLElement {
   section.className = 'container';
   section.innerHTML = `
     <div class="card">
-      <h1 class="page-title">How this works</h1>
+      <h1 class="page-title">How it works</h1>
 
       <h3>Why medians, not averages</h3>
       <p>

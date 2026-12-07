@@ -172,12 +172,13 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-harness">
             <label for="input-harness">Harness / tool (optional)</label>
-            <select id="input-harness" name="harness">${harnessOptionsHtml()}</select>
+            <select id="input-harness" name="harness" aria-describedby="hint-harness">${harnessOptionsHtml()}</select>
+            <p class="hint" id="hint-harness">Grok bot, Copilot, T3 Code or another tool? Pick Other and type its name.</p>
             <p class="error" id="error-harness" hidden></p>
           </div>
           <div class="field" id="field-harnessOther" hidden>
             <label for="input-harnessOther">Which tool?</label>
-            <input type="text" id="input-harnessOther" name="harnessOther" maxlength="60" placeholder="e.g. T3 Code, Windsurf, Copilot" />
+            <input type="text" id="input-harnessOther" name="harnessOther" maxlength="60" placeholder="e.g. Grok bot, T3 Code, Copilot" />
             <p class="error" id="error-harnessOther" hidden></p>
           </div>
           <div class="field" id="field-parallelSessions">
