@@ -80,6 +80,14 @@ describe('computeTaskProfiles', () => {
     expect(doc.tasks[0]).toMatchObject({ task_type: 'bugfix', bug_type: 'auth', recommended_model: 'Opus 5.5' });
     expect(doc.tasks[0].candidates[1]).toMatchObject({ model: 'grok 4', success_rate: 0, failed: 3 });
   });
+
+  it('marks an export of example data as made up', () => {
+    const real = buildPickerExport(logs, new Date('2026-12-06T00:00:00Z'));
+    const fake = buildPickerExport(logs, new Date('2026-12-06T00:00:00Z'), true);
+    expect('example_data' in real).toBe(false);
+    expect(fake).toMatchObject({ example_data: true });
+    expect(fake.notes).toMatch(/^EXAMPLE DATA/);
+  });
 });
 
 describe('profileEntries', () => {

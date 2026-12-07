@@ -114,14 +114,17 @@ export const PICKER_SCHEMA = 'planmeter.profiles.v1';
  * A small JSON document a model picker (or an agent) can read to choose a model
  * per task type. Self-reported, so it carries sample sizes for the reader to weigh.
  */
-export function buildPickerExport(logs: UsageLog[], now: Date = new Date()) {
+export function buildPickerExport(logs: UsageLog[], now: Date = new Date(), isExample = false) {
   const profiles = computeTaskProfiles(logs);
   return {
     schema: PICKER_SCHEMA,
     generated_at: now.toISOString(),
+    // Made-up layout data must never pass for real numbers in a picker that reads this file.
+    ...(isExample ? { example_data: true } : {}),
     source: 'https://planmeter.netlify.app/#/profiles',
     min_sample: MIN_PROFILE_SAMPLE,
     notes:
+      (isExample ? 'EXAMPLE DATA: made up for layout, not real sessions. Do not use to pick models. ' : '') +
       'Self-reported by PlanMeter users. success_rate: done=1, partial=0.5, failed=0. ' +
       `ranking_score: success_rate pulled toward 0.5 by ${RANKING_PRIOR_SESSIONS} imaginary sessions, so small samples rank lower; candidates are sorted by it. ` +
       'median_monthly_limit_pct: share of a month of plan limit one session used (lower is cheaper).',

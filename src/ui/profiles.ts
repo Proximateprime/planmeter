@@ -78,13 +78,13 @@ export function renderProfiles(): HTMLElement {
       <h3>Use this in a model picker</h3>
       <p class="muted">
         Download these profiles as JSON for a model picker or an agent (for example T3 Code or a
-        Grok bot) to choose a model per task. Based on ${profileEntries(logs).length} sessions with an outcome.
+        Grok bot) to choose a model per task. ${showExample ? 'This one is the made-up example data, marked as such inside the file.' : `Based on ${profileEntries(logs).length} sessions with an outcome.`}
       </p>
       <div class="cta-row">
-        <a class="btn primary" id="profiles-download" download="planmeter-profiles.json">Download profiles JSON</a>
+        <a class="btn primary" id="profiles-download" download="${showExample ? 'planmeter-profiles-EXAMPLE.json' : 'planmeter-profiles.json'}">${showExample ? 'Download example JSON' : 'Download profiles JSON'}</a>
       </div>
     `;
-    const json = JSON.stringify(buildPickerExport(logs), null, 2);
+    const json = JSON.stringify(buildPickerExport(logs, new Date(), showExample), null, 2);
     exportCard.querySelector<HTMLAnchorElement>('#profiles-download')!.href = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
     section.appendChild(exportCard);
   }
