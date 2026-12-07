@@ -1313,3 +1313,8 @@ main:focus {
     font-size: 16px;
   }
 }
+
+.saved-fit {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+}
