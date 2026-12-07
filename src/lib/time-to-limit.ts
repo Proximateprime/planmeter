@@ -1,4 +1,7 @@
-import type { TimeToLimitUnit } from '../config/plans';
+import type { LimitWindow, TimeToLimitUnit } from '../config/plans';
+
+/** The longest a limit can last in each window, in hours: 5 hours, a week, a 31-day month. */
+export const WINDOW_MAX_HOURS: Record<LimitWindow, number> = { '5h': 5, weekly: 168, monthly: 744 };
 
 /** Normalizes a "hit the limit after N <unit>" entry to hours. */
 export function timeToLimitHours(value: number, unit: TimeToLimitUnit): number {

@@ -1,4 +1,4 @@
-import { planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
+import { LIMIT_WINDOW_IDS, planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import { MIN_SAMPLE_SIZE, metricValue, type MetricBasis, type WorkMeasure } from './leaderboard';
 import { median, tukeyOutliersLogScale } from './stats';
 import type { UsageLog } from './types';
@@ -19,8 +19,11 @@ export interface HeadToHeadSide {
   nLogs: number;
   medianWorkPerDollar: number | null;
   byTaskType: TaskTypeMedian[];
-  medianTimeToLimitHours: number | null;
-  nTimeToLimit: number;
+  /**
+   * How long the limit lasted, per window. A 5-hour window can't last days, so mixing
+   * windows into one median would compare a plan's 5-hour sessions with another's weeks.
+   */
+  timeToLimitByWindow: { limitWindow: LimitWindow; medianHours: number | null; n: number }[];
   nHitLimit: number;
   nDidNotHitLimit: number;
 }
@@ -57,9 +60,13 @@ function sideStats(logs: UsageLog[], plan: PlanId, measure: WorkMeasure, basis: 
     };
   });
 
-  const timeToLimitValues = planLogs
-    .map((l) => l.time_to_limit_hours)
-    .filter((v): v is number => v !== null && Number.isFinite(v));
+  const timeToLimitByWindow = LIMIT_WINDOW_IDS.map((limitWindow) => {
+    const hours = planLogs
+      .filter((l) => l.limit_window === limitWindow)
+      .map((l) => l.time_to_limit_hours)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
+    return { limitWindow, medianHours: median(hours), n: hours.length };
+  }).filter((w) => w.n > 0);
 
   return {
     plan,
@@ -67,8 +74,7 @@ function sideStats(logs: UsageLog[], plan: PlanId, measure: WorkMeasure, basis: 
     nLogs: planLogs.length,
     medianWorkPerDollar: median(values),
     byTaskType,
-    medianTimeToLimitHours: median(timeToLimitValues),
-    nTimeToLimit: timeToLimitValues.length,
+    timeToLimitByWindow,
     nHitLimit: planLogs.filter((l) => l.hit_limit === true).length,
     nDidNotHitLimit: planLogs.filter((l) => l.hit_limit === false).length,
   };

@@ -15,7 +15,7 @@ import {
   type TaskType,
   type TimeToLimitUnit,
 } from '../config/plans';
-import { timeToLimitHours } from './time-to-limit';
+import { WINDOW_MAX_HOURS, timeToLimitHours } from './time-to-limit';
 import type { UsageLogInsert } from './types';
 
 /** Raw, string-based form state (what text inputs actually hold). */
@@ -227,6 +227,16 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     } else if (amount <= 0 || timeToLimitHours(amount, draft.timeToLimitUnit) > MAX_TIME_TO_LIMIT_HOURS) {
       errors.timeToLimitValue =
         draft.timeToLimitUnit === 'days' ? 'Enter more than 0 and at most 83.3 days.' : 'Enter more than 0 and at most 2000 hours.';
+    } else if (
+      LIMIT_WINDOW_IDS.includes(draft.limitWindow as LimitWindow) &&
+      timeToLimitHours(amount, draft.timeToLimitUnit) > WINDOW_MAX_HOURS[draft.limitWindow as LimitWindow]
+    ) {
+      // A limit can't outlast its own window, so this is almost always the wrong window picked.
+      errors.timeToLimitValue = {
+        '5h': 'A 5-hour window runs out within 5 hours. Check the time, or pick the weekly or monthly window.',
+        weekly: 'A weekly limit runs out within 7 days. Check the time, or pick the monthly window.',
+        monthly: 'A monthly limit runs out within 31 days. Check the time.',
+      }[draft.limitWindow as LimitWindow];
     } else {
       timeToLimitHoursValue = timeToLimitHours(amount, draft.timeToLimitUnit);
     }

@@ -191,7 +191,7 @@ function buildDialog(): HTMLDialogElement {
           submitBtn.disabled = false;
           setStatus(
             res.rateLimited
-              ? "That's the most messages for now. Your text is still here, so try again later."
+              ? "That's the most messages for now. Your text is still here, so try again in a minute."
               : "That didn't send. Try again in a minute.",
             'error',
           );
