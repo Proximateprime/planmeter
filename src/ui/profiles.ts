@@ -107,12 +107,12 @@ export function renderProfiles(): HTMLElement {
       .map((p) => {
         const task = `${taskLabel(p.taskType)}${p.bugType ? ` <span class="muted">(${escapeHtml(bugLabel(p.bugType))})</span>` : ''}`;
         const rec = p.recommended
-          ? `<strong>${escapeHtml(p.recommended.model)}</strong> <span class="muted">${pct(p.recommended.successRate)} done, n=${p.recommended.n}</span>`
+          ? `<strong>${escapeHtml(p.recommended.model)}</strong> <span class="muted">${pct(p.recommended.successRate)} done in ${p.recommended.n} sessions</span>`
           : '<span class="muted">Not enough logs yet</span>';
         const others = p.candidates
           .filter((c) => c !== p.recommended)
           .slice(0, 3)
-          .map((c) => `${escapeHtml(c.model)} ${pct(c.successRate)} (n=${c.n}${c.n < MIN_PROFILE_SAMPLE ? ', low sample' : ''})`)
+          .map((c) => `${escapeHtml(c.model)} ${pct(c.successRate)} <span class="muted">(${c.n} session${c.n === 1 ? '' : 's'}${c.n < MIN_PROFILE_SAMPLE ? ', too few to rank' : ''})</span>`)
           .join('<br>');
         return `<tr><td>${task}</td><td>${rec}</td><td>${others || '<span class="muted">None</span>'}</td></tr>`;
       })
