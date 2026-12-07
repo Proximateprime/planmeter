@@ -60,6 +60,7 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
   const header = document.createElement('header');
   header.className = 'site-header';
   header.innerHTML = `
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="container bar">
       <a class="brand" href="${routeHref('compare')}">${LOGO_SVG}<span class="brand-word"><span class="ink">Plan</span><span class="brand-ink">Meter</span></span></a>
       <nav class="main-nav" aria-label="Main">
@@ -76,6 +77,8 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
   `;
 
   const main = document.createElement('main');
+  main.id = 'main-content';
+  main.tabIndex = -1;
 
   const footer = document.createElement('footer');
   footer.className = 'site-footer';
@@ -90,13 +93,21 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
     </div>
   `;
   footer.querySelector('#feedback-link')!.addEventListener('click', () => openFeedbackDialog());
+  // The app routes on the URL hash, so the skip link moves focus itself instead of changing it.
+  header.querySelector('.skip-link')!.addEventListener('click', (e) => {
+    e.preventDefault();
+    main.focus();
+  });
 
   return { header, main, footer };
 }
 
 function markActiveNav(header: HTMLElement, route: Route): void {
   for (const link of Array.from(header.querySelectorAll<HTMLAnchorElement>('[data-route]'))) {
-    link.classList.toggle('active', link.dataset.route === route);
+    const active = link.dataset.route === route;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   }
 }
 
@@ -142,10 +153,17 @@ function boot(): void {
   appRoot.appendChild(main);
   appRoot.appendChild(footer);
 
+  let shownRoute: Route | null = null;
   function update(): void {
     const route = currentRoute();
     markActiveNav(header, route);
     renderRoute(main, route);
+    // A new page starts at the top, and screen readers hear that the page changed.
+    if (shownRoute !== null && shownRoute !== route) {
+      window.scrollTo({ top: 0 });
+      main.focus({ preventScroll: true });
+    }
+    shownRoute = route;
   }
 
   onRouteChange(update);
