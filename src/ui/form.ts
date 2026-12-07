@@ -63,6 +63,16 @@ function harnessOptionsHtml(): string {
 /** How long Save waits for the database before handing the button back. */
 export const SAVE_GIVE_UP_MS = 45000;
 
+/** One line of instant value after a save: how many sessions like this one fit in the window. */
+export function fitSentence(limitPct: number, limitWindow: string): string {
+  const windowName = limitWindow === '5h' ? '5-hour window' : limitWindow === 'weekly' ? 'weekly limit' : 'monthly limit';
+  if (!(limitPct > 0)) return '';
+  if (limitPct >= 100) return `This session used your whole ${windowName}.`;
+  const fit = Math.floor(100 / limitPct);
+  if (fit < 2) return `This session used ${limitPct}% of your ${windowName}, so there's room for less than one more like it.`;
+  return `This session used ${limitPct}% of your ${windowName}, so about ${fit} like it fit in one.`;
+}
+
 export function renderForm(): HTMLElement {
   const formRenderedAt = Date.now();
   const section = document.createElement('section');
@@ -569,7 +579,7 @@ export function renderForm(): HTMLElement {
     };
   }
 
-  function showSuccessState(keptHere: boolean): void {
+  function showSuccessState(keptHere: boolean, saved?: { limit_pct: number; limit_window: string }): void {
     section.innerHTML = `<div class="card"></div>`;
     section.querySelector('.card')!.innerHTML = `
       <h1 class="page-title" tabindex="-1">Saved</h1>
@@ -578,6 +588,7 @@ export function renderForm(): HTMLElement {
           ? 'Your session is in. It shows up in the comparison right away, and on My usage in this browser.'
           : 'Your session is in, and it shows up in the comparison. This browser wouldn\'t store a copy (its storage is full or turned off), so it won\'t be on My usage.'}
       </div>
+      ${saved ? `<p class="saved-fit">${escapeHtml(fitSentence(saved.limit_pct, saved.limit_window))}</p>` : ''}
       <div class="cta-row" style="margin-top: 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
         <button class="btn primary" id="log-another-btn" type="button">Log another</button>
         <a class="btn" href="${routeHref('mine')}">See my usage</a>
@@ -665,7 +676,7 @@ export function renderForm(): HTMLElement {
           // A late success still counts, even from an attempt that gave up: that row was saved.
           recordSubmissionTimestamp(submittedAt);
           const keptHere = result.value ? addMySession(res.id ?? `local-${submittedAt}`, result.value, submittedAt) : false;
-          showSuccessState(keptHere);
+          showSuccessState(keptHere, result.value ?? undefined);
           return;
         }
         if (mine !== attempt) return;
