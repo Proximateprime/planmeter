@@ -1,6 +1,6 @@
 import { LIMIT_WINDOWS, PLANS, TASK_TYPES, planLabel, type PlanId } from '../config/plans';
 import { generateExampleData } from '../lib/example-data';
-import { WORK_MEASURES, type MetricBasis, type WorkMeasure } from '../lib/leaderboard';
+import { WORK_MEASURES, workMeasureInSentence, type MetricBasis, type WorkMeasure } from '../lib/leaderboard';
 import { formatLimitPct, formatTimeToLimit } from '../lib/time-to-limit';
 
 const sessions = (n: number) => `${n} session${n === 1 ? '' : 's'}`;
@@ -72,7 +72,7 @@ export function renderVs(): HTMLElement {
   load();
 
   function sourceLogs(): UsageLog[] {
-    return state.showExample ? generateExampleData() : state.logs ?? [];
+    return state.showExample ? generateExampleData(1500) : state.logs ?? [];
   }
 
   function render(): void {
@@ -203,8 +203,7 @@ export function renderVs(): HTMLElement {
       },
     ];
 
-    const measureLabel = WORK_MEASURES.find((m) => m.id === state.measure)?.label ?? 'Work';
-    rows[1].label = `Median ${measureLabel.toLowerCase()} per $ (monthly)`;
+    rows[1].label = `Median ${workMeasureInSentence(state.measure)} per $ (monthly)`;
     const table = document.createElement('table');
     table.innerHTML = `
       <thead><tr><th></th><th>${planLabel(state.a)}</th><th>${planLabel(state.b)}</th></tr></thead>
@@ -284,7 +283,7 @@ export function renderVs(): HTMLElement {
     p.className = 'leader-answer';
     const a = result.a.medianWorkPerDollar;
     const b = result.b.medianWorkPerDollar;
-    const measureLabel = (WORK_MEASURES.find((m) => m.id === state.measure)?.label ?? 'work').replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
+    const measureLabel = workMeasureInSentence(state.measure);
     if (a === null || b === null || a <= 0 || b <= 0) return p;
     const [winner, loser, hi, lo] = a >= b ? [state.a, state.b, a, b] : [state.b, state.a, b, a];
     const ratio = hi / lo;

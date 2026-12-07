@@ -124,3 +124,18 @@ describe('recommendations, second look', () => {
     expect(buildPickerExport(logs).tasks.every((x) => x.recommended_model === null)).toBe(true);
   });
 });
+
+describe('recommendation needs a done session', () => {
+  it('does not recommend a model whose sessions were all partial', () => {
+    const logs = [1, 2, 3].map(() => log({ model: 'Grok 4', outcome: 'partial' }));
+    const [p] = computeTaskProfiles(logs);
+    expect(p.recommended).toBeNull();
+    expect(p.candidates[0]).toMatchObject({ model: 'Grok 4', done: 0 });
+  });
+
+  it('counts done sessions on each candidate', () => {
+    const logs = [log({ outcome: 'done' }), log({ outcome: 'partial' }), log({ outcome: 'done' })];
+    const [p] = computeTaskProfiles(logs);
+    expect(p.recommended).toMatchObject({ done: 2, n: 3 });
+  });
+});
