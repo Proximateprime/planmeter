@@ -5,9 +5,9 @@ import { generateExampleData } from '../../src/lib/example-data';
 
 describe('modelKey', () => {
   it.each([
-    ['Opus 5.5', 'opus 5.5'],
-    ['Claude Opus 5.5', 'opus 5.5'],
-    ['claude-opus-5-5', 'opus 5.5'],
+    ['Sonnet 4.5', 'sonnet 4.5'],
+    ['Claude Sonnet 4.5', 'sonnet 4.5'],
+    ['claude-sonnet-4-5', 'sonnet 4.5'],
     ['claude-sonnet-4-20250514', 'sonnet 4'],
     ['xai/grok-4', 'grok 4'],
     ['Grok 4', 'grok 4'],
@@ -26,11 +26,11 @@ describe('model filter', () => {
   it('matches a model however it was spelled', () => {
     const [base] = generateExampleData(1);
     const logs = [
-      { ...base, id: 'a', model: 'Opus 5.5' },
-      { ...base, id: 'b', model: 'claude-opus-5-5' },
+      { ...base, id: 'a', model: 'Sonnet 4.5' },
+      { ...base, id: 'b', model: 'claude-sonnet-4-5' },
       { ...base, id: 'c', model: 'GPT-5.1' },
     ];
-    const hit = filterLogs(logs, { ...DEFAULT_FILTERS, models: ['Claude Opus 5.5'] });
+    const hit = filterLogs(logs, { ...DEFAULT_FILTERS, models: ['Claude Sonnet 4.5'] });
     expect(hit.map((l) => l.id)).toEqual(['a', 'b']);
   });
 });

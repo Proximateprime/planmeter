@@ -18,7 +18,7 @@ function log(over: Partial<UsageLog>): UsageLog {
     limit_pct: 20,
     work_date: '2026-12-01',
     note: null,
-    model: 'Opus 5.5',
+    model: 'Sonnet 4.5',
     effort: null,
     harness: null,
     harness_other: null,
@@ -34,10 +34,10 @@ function log(over: Partial<UsageLog>): UsageLog {
 
 describe('computeTaskProfiles', () => {
   const logs = [
-    ...[1, 2, 3].map(() => log({ model: 'Opus 5.5' })),
+    ...[1, 2, 3].map(() => log({ model: 'Sonnet 4.5' })),
     ...[1, 2, 3].map(() => log({ model: 'grok 4', outcome: 'failed' })),
     log({ model: 'GPT-5.1' }), // too few to recommend
-    log({ model: 'Opus 5.5', outcome: null }), // no outcome: ignored
+    log({ model: 'Sonnet 4.5', outcome: null }), // no outcome: ignored
     log({ model: null }), // no model: ignored
   ];
 
@@ -45,9 +45,9 @@ describe('computeTaskProfiles', () => {
     const [p] = computeTaskProfiles(logs);
     expect(p.taskType).toBe('bugfix');
     expect(p.bugType).toBe('auth');
-    expect(p.recommended?.model).toBe('Opus 5.5');
+    expect(p.recommended?.model).toBe('Sonnet 4.5');
     expect(p.recommended?.n).toBe(3);
-    expect(p.candidates.map((c) => c.model)).toEqual(['Opus 5.5', 'grok 4', 'GPT-5.1']);
+    expect(p.candidates.map((c) => c.model)).toEqual(['Sonnet 4.5', 'grok 4', 'GPT-5.1']);
   });
 
   it('groups model names regardless of case and spacing', () => {
@@ -96,7 +96,7 @@ describe('computeTaskProfiles', () => {
   it('exports a picker document', () => {
     const doc = buildPickerExport(logs, new Date('2026-12-06T00:00:00Z'));
     expect(doc.schema).toBe('planmeter.profiles.v1');
-    expect(doc.tasks[0]).toMatchObject({ task_type: 'bugfix', bug_type: 'auth', recommended_model: 'Opus 5.5' });
+    expect(doc.tasks[0]).toMatchObject({ task_type: 'bugfix', bug_type: 'auth', recommended_model: 'Sonnet 4.5' });
     expect(doc.tasks[0].candidates[1]).toMatchObject({ model: 'grok 4', success_rate: 0, failed: 3 });
   });
 

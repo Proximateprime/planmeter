@@ -83,11 +83,11 @@ describe('summarizeMyUsage', () => {
 
   it('groups models ignoring case, lightest first, and reports how often work got done', () => {
     const [s] = summarizeMyUsage([
-      session({ model: 'Opus 5.5', limit_pct: 30, outcome: 'done' }),
-      session({ model: 'opus 5.5', limit_pct: 30, outcome: 'failed' }),
+      session({ model: 'Sonnet 4.5', limit_pct: 30, outcome: 'done' }),
+      session({ model: 'sonnet 4.5', limit_pct: 30, outcome: 'failed' }),
       session({ model: 'Sonnet 5.5', limit_pct: 10, outcome: 'done' }),
     ]);
-    expect(s.byModel.map((m) => m.label)).toEqual(['Sonnet 5.5', 'Opus 5.5']);
+    expect(s.byModel.map((m) => m.label)).toEqual(['Sonnet 5.5', 'Sonnet 4.5']);
     expect(s.byModel[1].n).toBe(2);
     expect(s.doneRate).toBe(0.67);
   });

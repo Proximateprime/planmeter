@@ -116,7 +116,7 @@ export const HARNESS_IDS = HARNESSES.map((h) => h.id) as Harness[];
 
 /** Free-text suggestions for the model field — not an enum, just an autocomplete list. */
 export const MODEL_SUGGESTIONS: string[] = [
-  'Opus 5.5',
+  'Opus',
   'Sonnet',
   'Haiku',
   'GPT-5.1',

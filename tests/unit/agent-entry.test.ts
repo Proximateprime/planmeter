@@ -17,7 +17,7 @@ price_usd: $200
 task_type: bugfix
 bug_type: auth
 outcome: fixed
-model: Opus 5.5
+model: Sonnet 4.5
 harness: other
 harness_other: Grok bot
 files_changed: 3
@@ -43,7 +43,7 @@ describe('parseAgentEntry', () => {
       taskType: 'bugfix',
       bugType: 'auth',
       outcome: 'done',
-      model: 'Opus 5.5',
+      model: 'Sonnet 4.5',
       harness: 'other',
       harnessOther: 'Grok bot',
       filesChanged: '3',
@@ -143,11 +143,11 @@ describe('reports copied with markdown or in other shapes', () => {
 
   it('reads a block with **bold** keys and `code` values', () => {
     const p = parseAgentEntry(
-      '**PLANMETER v1**\n**plan:** Claude Max 20x\n**price_usd:** $200\n**task_type:** Bug fix\n**files_changed:** 3\n**limit_pct:** 12%\n**limit_window:** 5 hours\n**work_date:** 2026-12-07\n**model:** `Opus 5.5`',
+      '**PLANMETER v1**\n**plan:** Claude Max 20x\n**price_usd:** $200\n**task_type:** Bug fix\n**files_changed:** 3\n**limit_pct:** 12%\n**limit_window:** 5 hours\n**work_date:** 2026-12-07\n**model:** `Sonnet 4.5`',
       TODAY,
     );
     expect(p.found).toBe(true);
-    expect(p.draft).toMatchObject({ plan: 'claude_max_20x', priceUsd: '200', taskType: 'bugfix', filesChanged: '3', limitPct: '12', limitWindow: '5h', model: 'Opus 5.5' });
+    expect(p.draft).toMatchObject({ plan: 'claude_max_20x', priceUsd: '200', taskType: 'bugfix', filesChanged: '3', limitPct: '12', limitWindow: '5h', model: 'Sonnet 4.5' });
     expect(p.issues).toEqual([]);
   });
 

@@ -167,8 +167,8 @@ describe('head to head', () => {
 
 describe('shareable links', () => {
   it('keeps the model filter', () => {
-    const state = { ...DEFAULT_COMPARE_VIEW_STATE, filters: { ...DEFAULT_COMPARE_VIEW_STATE.filters, models: ['Opus 5.5', 'gpt,5'] } };
-    expect(parseCompareState(serializeCompareState(state)).filters.models).toEqual(['Opus 5.5', 'gpt,5']);
+    const state = { ...DEFAULT_COMPARE_VIEW_STATE, filters: { ...DEFAULT_COMPARE_VIEW_STATE.filters, models: ['Sonnet 4.5', 'gpt,5'] } };
+    expect(parseCompareState(serializeCompareState(state)).filters.models).toEqual(['Sonnet 4.5', 'gpt,5']);
   });
 
   it('saves a rolling range as the range, so it still means "the last 30 days" later', () => {

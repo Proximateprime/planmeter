@@ -44,7 +44,7 @@ measure from there to now. Run what your tools allow; skip what they don't.
   integration, security or other.
 - `outcome`: done (the task works), partial (some of it works), or failed (you couldn't do it).
   Be honest: a failed session is the most useful data point.
-- `model`: your exact model name and version, if you know it (for example Opus 5.5, GPT-5.1,
+- `model`: your exact model name and version, if you know it (for example Sonnet 4.5, GPT-5.1,
   Grok 4). This is what builds the "best model for each task" profiles.
 - `effort`: low, medium, high or max, only if the user set one. Otherwise leave it out.
 - `harness`: the tool running you: claude_code, codex_cli, cursor, devin, or other (then put
@@ -103,7 +103,7 @@ PLANMETER v1
 plan: claude_max_20x
 price_usd: 200
 task_type: feature
-model: Opus 5.5
+model: Sonnet 4.5
 effort: high
 harness: claude_code
 parallel_sessions: 1

@@ -209,9 +209,9 @@ describe('validateUsageLogDraft', () => {
   });
 
   it('accepts and passes through a valid model name', () => {
-    const result = validateUsageLogDraft(baseDraft({ model: 'Opus 5.5' }), NOW);
+    const result = validateUsageLogDraft(baseDraft({ model: 'Sonnet 4.5' }), NOW);
     expect(result.valid).toBe(true);
-    expect(result.value?.model).toBe('Opus 5.5');
+    expect(result.value?.model).toBe('Sonnet 4.5');
   });
 
   it('rejects an invalid effort level', () => {
