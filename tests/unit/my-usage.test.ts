@@ -110,3 +110,29 @@ describe('export and import', () => {
     expect(result.skipped).toBe(1);
   });
 });
+
+describe('my usage edge cases', () => {
+  it('keeps two custom plans apart by name', () => {
+    const out = summarizeMyUsage([
+      session({ plan: 'other', plan_other: 'Amp', limit_pct: 10 }),
+      session({ plan: 'other', plan_other: 'amp ', limit_pct: 12 }),
+      session({ plan: 'other', plan_other: 'Windsurf', limit_pct: 50 }),
+    ]);
+    expect(out.map((s) => [s.planName, s.overall.n])).toEqual([
+      ['Amp', 2],
+      ['Windsurf', 1],
+    ]);
+  });
+
+  it('skips imported rows with impossible values', () => {
+    const bad = [
+      session({ limit_pct: 0 }),
+      session({ limit_pct: 250 }),
+      session({ model: 42 as unknown as string }),
+    ];
+    const good = session();
+    const result = parseMySessionsImport(exportMySessions([...bad, good]), []);
+    expect(result.sessions.map((s) => s.id)).toEqual([good.id]);
+    expect(result.skipped).toBe(3);
+  });
+});

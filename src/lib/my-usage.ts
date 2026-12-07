@@ -64,7 +64,9 @@ export function summarizeMyUsage(sessions: MySession[], taskLabels: Record<strin
   for (const s of sessions) {
     const e = s.entry;
     if (!e || !e.plan || !e.limit_window) continue;
-    const key = `${e.plan}|${e.limit_window}`;
+    // Custom ("other") plans are told apart by the name the user gave them.
+    const planKey = e.plan === 'other' ? `other:${(e.plan_other ?? '').trim().toLowerCase()}` : e.plan;
+    const key = `${planKey}|${e.limit_window}`;
     const list = byPlanWindow.get(key);
     if (list) list.push(e);
     else byPlanWindow.set(key, [e]);
@@ -151,8 +153,17 @@ function looksLikeSession(s: unknown): s is MySession {
     typeof e.task_type === 'string' &&
     typeof e.limit_window === 'string' &&
     typeof e.limit_pct === 'number' &&
-    typeof e.work_date === 'string'
+    Number.isFinite(e.limit_pct) &&
+    e.limit_pct > 0 &&
+    e.limit_pct <= 100 &&
+    typeof e.work_date === 'string' &&
+    optionalString(e.model) &&
+    optionalString(e.plan_other)
   );
+}
+
+function optionalString(v: unknown): boolean {
+  return v === undefined || v === null || typeof v === 'string';
 }
 
 /** Reads an export file. Sessions already in `existing` (same id) are skipped. */
