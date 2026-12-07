@@ -267,6 +267,7 @@ describe('what agents really write', () => {
       TODAY,
     );
     expect(p.draft).toMatchObject({ filesChanged: '12', linesChanged: '486', agentHours: '2', limitPct: '15', limitWindow: 'weekly', workDate: TODAY });
+    expect(p.issues).toContain('Read limit pct "~15%" as "15%". Check it\'s right.');
   });
 
   it.each(['5-hr', '5 hrs', 'session', 'Current session'])('reads limit_window %s as 5h', (w) => {

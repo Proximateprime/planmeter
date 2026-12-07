@@ -449,6 +449,9 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     }
     if (PLACEHOLDER_RE.test(match[2].trim())) continue; // "prs: n/a" means not measured
     const tidied = TEXT_KEYS.has(key) ? match[2].trim() : dropApproximation(match[2]);
+    if (tidied !== match[2].trim() && tidied !== '') {
+      issues.push(`Read ${key.replace(/_/g, ' ')} "${match[2].trim().slice(0, 40)}" as "${tidied}". Check it's right.`);
+    }
     const value = key === 'work_date' ? normalizeSlashDate(tidied) : tidied;
     if (keys.includes(key)) {
       issues.push(`"${key}" was listed twice; used the last one.`);
