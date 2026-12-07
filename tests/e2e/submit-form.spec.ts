@@ -13,6 +13,11 @@ test('shows validation errors, then a valid submit sends the right payload and s
   await expect(page.locator('#error-filesChanged')).toContainText('at least one work measure');
   expect(inserts).toHaveLength(0);
 
+  // A first visit starts with no plan, task type or window picked.
+  await expect(page.locator('#error-plan')).toBeVisible();
+  await page.locator('#input-plan').selectOption('claude_pro');
+  await page.locator('#input-taskType').selectOption('feature');
+  await page.locator('#input-limitWindow').selectOption('5h');
   await page.locator('#input-filesChanged').fill('12');
   await page.locator('#input-limitPct').fill('15');
   const workDate = await page.locator('#input-workDate').inputValue();
@@ -38,6 +43,9 @@ test('shows validation errors, then a valid submit sends the right payload and s
 
   await page.getByRole('button', { name: 'Log another' }).click();
   await expect(page.getByRole('heading', { name: 'Log a session' })).toBeVisible();
+  // The next entry starts from the last one's plan, task type and window.
+  await expect(page.locator('#input-plan')).toHaveValue('claude_pro');
+  await expect(page.locator('#input-limitWindow')).toHaveValue('5h');
 });
 
 test('the "how long did the limit last" amount/unit fields stay hidden until "I hit the limit" is picked', async ({ page }) => {
@@ -56,6 +64,8 @@ test('logging a session with model, effort, and time-to-limit appears in Compare
 
   await page.locator('#input-plan').selectOption('devin');
   await page.locator('#input-priceUsd').fill('500');
+  await page.locator('#input-taskType').selectOption('feature');
+  await page.locator('#input-limitWindow').selectOption('5h');
   await page.locator('#input-model').fill('Opus 5.5');
   await page.locator('#input-effort').selectOption('high');
   await page.locator('#input-filesChanged').fill('8');

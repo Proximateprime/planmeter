@@ -7,9 +7,24 @@ const ROUTES: { path: string; title: RegExp }[] = [
   { path: '/#/about', title: /How it works · PlanMeter/ },
   { path: '/#/vs', title: /Head to head · PlanMeter/ },
   { path: '/#/privacy', title: /Privacy · PlanMeter/ },
+  { path: '/#/mine', title: /My usage · PlanMeter/ },
+  { path: '/#/skill', title: /Agent skill · PlanMeter/ },
+  { path: '/#/profiles', title: /Which model for which task · PlanMeter/ },
+  { path: '/#/limits', title: /Limit changes · PlanMeter/ },
 ];
 
-const KNOWN_INTERNAL_PATHS = new Set(['#/', '#/log', '#/about', '#/vs', '#/privacy']);
+const KNOWN_INTERNAL_PATHS = new Set([
+  '#/',
+  '#/log',
+  '#/about',
+  '#/vs',
+  '#/privacy',
+  '#/mine',
+  '#/skill',
+  '#/profiles',
+  '#/limits',
+  '#main-content', // the skip link
+]);
 
 for (const { path, title } of ROUTES) {
   test(`route ${path} has the right title and zero console errors`, async ({ page }) => {
@@ -64,6 +79,9 @@ test('every link on every route resolves to a known internal route or an https e
       if (!href) continue;
       if (href.startsWith('#')) {
         if (!KNOWN_INTERNAL_PATHS.has(href.split('?')[0])) badLinks.push(`${path} -> ${href} (unknown internal route)`);
+      } else if (href.startsWith('data:')) {
+        // A download built in the page (the skill file, the profiles JSON).
+        continue;
       } else if (!href.startsWith('https://')) {
         badLinks.push(`${path} -> ${href} (not https)`);
       }

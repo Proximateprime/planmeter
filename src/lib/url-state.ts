@@ -1,5 +1,5 @@
 import { PLAN_IDS, TASK_TYPE_IDS, LIMIT_WINDOW_IDS, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
-import { DEFAULT_FILTERS, type LogFilters } from './filters';
+import { DEFAULT_FILTERS, resolveDateRangePreset, type DateRangePreset, type LogFilters } from './filters';
 import { WORK_MEASURE_IDS, type MetricBasis, type WorkMeasure } from './leaderboard';
 
 export const ALL_COLUMN_IDS = [
@@ -34,6 +34,11 @@ export const DEFAULT_COLUMNS: ColumnId[] = [
 
 export interface CompareViewState {
   filters: LogFilters;
+  /**
+   * A rolling range ("last 30 days") is saved as the range, not as fixed dates, so a
+   * reload or a shared link next week still means "the last 30 days".
+   */
+  datePreset?: DateRangePreset;
   measure: WorkMeasure;
   basis: MetricBasis;
   excludeOutliers: boolean;
@@ -68,8 +73,15 @@ export function serializeCompareState(state: CompareViewState): URLSearchParams 
   if (state.filters.plans.length) params.set('plans', csv(state.filters.plans));
   if (state.filters.taskTypes.length) params.set('tasks', csv(state.filters.taskTypes));
   if (state.filters.limitWindows.length) params.set('windows', csv(state.filters.limitWindows));
-  if (state.filters.dateFrom) params.set('from', state.filters.dateFrom);
-  if (state.filters.dateTo) params.set('to', state.filters.dateTo);
+  const models = (state.filters.models ?? []).filter((m) => m.trim() !== '');
+  if (models.length) params.set('models', models.map((m) => encodeURIComponent(m)).join(','));
+  const rolling = state.datePreset === '7d' || state.datePreset === '30d' || state.datePreset === '90d';
+  if (rolling) {
+    params.set('range', state.datePreset as string);
+  } else {
+    if (state.filters.dateFrom) params.set('from', state.filters.dateFrom);
+    if (state.filters.dateTo) params.set('to', state.filters.dateTo);
+  }
   if (state.measure !== DEFAULT_COMPARE_VIEW_STATE.measure) params.set('measure', state.measure);
   if (state.basis !== DEFAULT_COMPARE_VIEW_STATE.basis) params.set('basis', state.basis);
   if (!state.excludeOutliers) params.set('outliers', '1');
@@ -79,12 +91,33 @@ export function serializeCompareState(state: CompareViewState): URLSearchParams 
 }
 
 /** Parses URL search params back into compare-view state, falling back to defaults for anything missing/invalid. */
-export function parseCompareState(params: URLSearchParams): CompareViewState {
+export function parseCompareState(params: URLSearchParams, now: Date = new Date()): CompareViewState {
   const plans = parseCsv<PlanId>(params.get('plans'), PLAN_IDS);
   const taskTypes = parseCsv<TaskType>(params.get('tasks'), TASK_TYPE_IDS);
   const limitWindows = parseCsv<LimitWindow>(params.get('windows'), LIMIT_WINDOW_IDS);
-  const dateFrom = params.get('from');
-  const dateTo = params.get('to');
+  const isDate = (v: string | null) => (v !== null && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  let dateFrom = isDate(params.get('from'));
+  let dateTo = isDate(params.get('to'));
+  // Dates typed the wrong way round still mean the range between them.
+  if (dateFrom && dateTo && dateFrom > dateTo) [dateFrom, dateTo] = [dateTo, dateFrom];
+  const rangeRaw = params.get('range');
+  let datePreset: DateRangePreset = dateFrom || dateTo ? 'custom' : 'all';
+  if (rangeRaw === '7d' || rangeRaw === '30d' || rangeRaw === '90d') {
+    datePreset = rangeRaw;
+    const resolved = resolveDateRangePreset(rangeRaw, now);
+    dateFrom = resolved.from;
+    dateTo = resolved.to;
+  }
+  const models = (params.get('models') ?? '')
+    .split(',')
+    .map((m) => {
+      try {
+        return decodeURIComponent(m).trim();
+      } catch {
+        return '';
+      }
+    })
+    .filter((m) => m !== '' && m.length <= 60);
 
   const measureRaw = params.get('measure');
   const measure = (WORK_MEASURE_IDS as readonly string[]).includes(measureRaw ?? '')
@@ -98,7 +131,8 @@ export function parseCompareState(params: URLSearchParams): CompareViewState {
   const columns = columnsRaw.length > 0 ? columnsRaw : [...DEFAULT_COLUMNS];
 
   return {
-    filters: { plans, taskTypes, limitWindows, dateFrom, dateTo },
+    filters: { plans, taskTypes, limitWindows, dateFrom, dateTo, models },
+    datePreset,
     measure,
     basis,
     excludeOutliers: params.get('outliers') !== '1',
@@ -110,6 +144,7 @@ export function parseCompareState(params: URLSearchParams): CompareViewState {
 export interface VsState {
   a: PlanId | null;
   b: PlanId | null;
+  measure?: WorkMeasure;
 }
 
 export function parseVsState(params: URLSearchParams): VsState {
@@ -118,6 +153,9 @@ export function parseVsState(params: URLSearchParams): VsState {
   return {
     a: a && (PLAN_IDS as readonly string[]).includes(a) ? (a as PlanId) : null,
     b: b && (PLAN_IDS as readonly string[]).includes(b) ? (b as PlanId) : null,
+    measure: (WORK_MEASURE_IDS as readonly string[]).includes(params.get('measure') ?? '')
+      ? (params.get('measure') as WorkMeasure)
+      : undefined,
   };
 }
 
@@ -125,5 +163,6 @@ export function serializeVsState(state: VsState): URLSearchParams {
   const params = new URLSearchParams();
   if (state.a) params.set('a', state.a);
   if (state.b) params.set('b', state.b);
+  if (state.measure && state.measure !== DEFAULT_COMPARE_VIEW_STATE.measure) params.set('measure', state.measure);
   return params;
 }

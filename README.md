@@ -8,6 +8,26 @@ guessing from pricing pages.
 No accounts. No fake data in the database — the compare view only shows real submissions, with an
 opt-in, clearly-labeled "example data" preview for layout purposes. Free while in early access.
 
+## Agent skill (the fast way to log)
+
+`skills/planmeter/SKILL.md` is a skill/prompt for any AI agent (Claude, a Grok bot, Codex,
+Cursor, a plain chat). After a session the agent measures its own work from git, fills in the
+plan and price, asks one short question, and prints a fixed `PLANMETER v1` report. Paste it on
+**Log a session**: the paste box checks it and fills the form, and you press Save. The skill is
+shown with Copy and Download buttons at `/#/skill`. See `skills/README.md`.
+
+The dashboard then does the rest:
+
+- **Best model per task** (`/#/profiles`): from sessions that report an outcome, which model gets
+  each task type (and each kind of bug) done. Ranking pulls small samples toward 50% so a few
+  lucky runs don't win; ties are broken by limit cost. Downloadable as a
+  `planmeter.profiles.v1` JSON file for a model picker such as T3 Code or a Grok bot.
+- **Limit changes** (`/#/limits`): per plan, work per 1% of a month's limit over the last 14
+  days vs the 60 days before. A drop of 25% or more reads as "tighter".
+
+**Database:** run `supabase/migrations/0004_outcome_bug_type.sql` before deploying this build.
+It adds the optional `outcome` and `bug_type` columns. Entries without them still save either way.
+
 ## How it works
 
 1. **Log a session** (`/#/log`): plan, price, model, effort level, harness/tool, what got done
@@ -21,8 +41,11 @@ opt-in, clearly-labeled "example data" preview for layout purposes. Free while i
 3. **Head to head** (`/#/vs?a=<plan>&b=<plan>`): pick two plans, see medians side by side — work
    per $, % of limit by task type, median time-to-limit — with sample sizes and a plain-English
    "not enough logs yet" line below n = 5. Shareable URL.
-4. **My sessions**: entries you submit are remembered locally (ids + your own copy) so you can see
-   your own history and delete them — still no accounts.
+4. **My usage** (`/#/mine`): built only from the sessions you saved in this browser. It shows
+   about how many sessions like yours fit in one limit window, which task types and models use
+   the most, and every session you've logged. Download your sessions as a JSON file and load it
+   in another browser. Remove takes an entry off your own list (with Undo); it stays in the
+   shared comparison. Still no accounts.
 5. **How it works** (`/#/about`): the full methodology. **Privacy** (`/#/privacy`): what's stored
    and who can see it.
 

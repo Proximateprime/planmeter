@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLeaderboard } from '../../src/lib/leaderboard';
+import { computeLeaderboard, metricValue } from '../../src/lib/leaderboard';
 import type { UsageLog } from '../../src/lib/types';
 
 function makeLog(overrides: Partial<UsageLog> = {}): UsageLog {
@@ -89,5 +89,16 @@ describe('computeLeaderboard', () => {
     expect(outlierEntry?.isOutlier).toBe(true);
     expect(withOutliers[0].median).toBe(3);
     expect(withoutOutliers[0].median).toBeLessThan(withOutliers[0].median!);
+  });
+});
+
+describe('work per 1% of the limit', () => {
+  it('puts different limit windows on the same monthly footing', () => {
+    // 10 files for 1% of a monthly limit, and 10 files for 1% of a weekly limit.
+    // A week's 1% is a smaller slice of the month, so the weekly entry did more per monthly 1%.
+    const monthly = { ...makeLog({ files_changed: 10, limit_pct: 1 }), limit_window: 'monthly' as const };
+    const weekly = { ...makeLog({ files_changed: 10, limit_pct: 1 }), limit_window: 'weekly' as const };
+    expect(metricValue(monthly, 'files_changed', 'perPctLimit')).toBeCloseTo(10);
+    expect(metricValue(weekly, 'files_changed', 'perPctLimit')).toBeCloseTo(10 * (30.44 / 7));
   });
 });

@@ -15,7 +15,7 @@ test('shows real numbers (with the example-data banner) once example data is tur
   await page.locator('#vs-example').check();
 
   await expect(page.getByText('Example data. These numbers are made up.')).toBeVisible();
-  await expect(page.getByText(/Median work per \$/)).toBeVisible();
+  await expect(page.getByText(/Median files changed per \$/)).toBeVisible();
 });
 
 test('the URL updates with the selected plans for sharing', async ({ page }) => {

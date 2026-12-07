@@ -47,6 +47,11 @@ export function renderAbout(): HTMLElement {
         Entries with a price of $0 are excluded from per-dollar stats since the ratio is
         undefined.
       </p>
+      <p>
+        The other way to compare, <strong>work per 1% of the limit</strong>, leaves price out:
+        <code>work / monthly-equivalent %</code>. It answers "how much gets done for the same
+        slice of a month's limit", and it is the same number the Limit changes page tracks.
+      </p>
 
       <h3>How long a limit lasts</h3>
       <p>
@@ -62,6 +67,15 @@ export function renderAbout(): HTMLElement {
         type, and median time-to-limit &mdash; plus how many logs each plan has. Below 5 logs for
         either plan, I say so plainly instead of showing a number that isn't backed by enough
         data.
+      </p>
+
+      <h3>My usage</h3>
+      <p>
+        <a href="${routeHref('mine')}">My usage</a> uses only the sessions saved in your own
+        browser. For each plan and window it takes the median % of the window one session used,
+        and divides 100 by it, rounded down, for "about how many sessions fit". With fewer than 3
+        sessions in a group it's marked rough. It counts a session as one sitting, so if your
+        sessions vary a lot in size, read it as a ballpark.
       </p>
 
       <h3>Limitations</h3>

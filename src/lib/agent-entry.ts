@@ -1,0 +1,401 @@
+import { PLAN_BY_ID, PLANS, type PlanId } from '../config/plans';
+import { validateUsageLogDraft, type UsageLogDraft } from './validate';
+import type { UsageLogInsert } from './types';
+
+/**
+ * The fixed text format the PlanMeter agent skill prints (skills/planmeter/SKILL.md):
+ *
+ *   PLANMETER v1
+ *   plan: claude_max_20x
+ *   price_usd: 200
+ *   ...
+ *
+ * One `key: value` per line. This module turns that block into the same draft the
+ * log form uses, and runs checks on it before anything is saved.
+ */
+export const AGENT_ENTRY_HEADER = 'PLANMETER v1';
+
+/** Keys the block may contain, mapped to the form draft field they fill. */
+const KEY_TO_FIELD: Record<string, keyof UsageLogDraft> = {
+  plan: 'plan',
+  plan_other: 'planOther',
+  price_usd: 'priceUsd',
+  task_type: 'taskType',
+  files_changed: 'filesChanged',
+  agent_hours: 'agentHours',
+  prs: 'prs',
+  lines_changed: 'linesChanged',
+  limit_window: 'limitWindow',
+  limit_pct: 'limitPct',
+  work_date: 'workDate',
+  note: 'note',
+  model: 'model',
+  effort: 'effort',
+  harness: 'harness',
+  harness_other: 'harnessOther',
+  parallel_sessions: 'parallelSessions',
+  retries_minutes: 'retriesMinutes',
+  time_to_limit_hours: 'timeToLimitValue',
+  outcome: 'outcome',
+  bug_type: 'bugType',
+};
+
+const KNOWN_KEYS = new Set([...Object.keys(KEY_TO_FIELD), 'hit_limit']);
+
+export interface ParsedAgentEntry {
+  /** True when a PLANMETER v1 header was found. */
+  found: boolean;
+  draft: UsageLogDraft;
+  /** Block keys that were present (normalized). */
+  keys: string[];
+  /** Problems with the block itself: unknown keys, unreadable values. */
+  issues: string[];
+}
+
+export function emptyDraft(workDate: string): UsageLogDraft {
+  return {
+    plan: '',
+    planOther: '',
+    priceUsd: '',
+    taskType: '',
+    filesChanged: '',
+    agentHours: '',
+    prs: '',
+    linesChanged: '',
+    limitWindow: '',
+    limitPct: '',
+    workDate,
+    note: '',
+    model: '',
+    effort: '',
+    harness: '',
+    harnessOther: '',
+    parallelSessions: '',
+    limitOutcome: '',
+    timeToLimitValue: '',
+    timeToLimitUnit: 'hours',
+    retriesMinutes: '',
+    outcome: '',
+    bugType: '',
+  };
+}
+
+function squash(raw: string): string {
+  return raw.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9+]/g, '');
+}
+
+/** Accepts a plan id ("claude_max_20x") or its label ("Claude Max 20x"), case-insensitive. */
+export function resolvePlan(raw: string): PlanId | null {
+  const value = raw.trim();
+  if (value === '') return null;
+  if ((PLAN_BY_ID as Record<string, unknown>)[value]) return value as PlanId;
+  const target = squash(value);
+  for (const p of PLANS) {
+    if (squash(p.id) === target || squash(p.label) === target) return p.id;
+  }
+  // Without the vendor's name: "Copilot Pro" for "GitHub Copilot Pro", "Max 20x". Only
+  // when exactly one plan fits, so "Pro" alone stays unmatched.
+  if (target.length >= 5) {
+    const fits = PLANS.filter((p) => p.id !== 'other' && squash(p.label).endsWith(target));
+    if (fits.length === 1) return fits[0].id;
+  }
+  return null;
+}
+
+const WINDOW_ALIASES: Record<string, string> = {
+  '5h': '5h',
+  '5hour': '5h',
+  '5hours': '5h',
+  fivehour: '5h',
+  weekly: 'weekly',
+  week: 'weekly',
+  monthly: 'monthly',
+  month: 'monthly',
+};
+
+/**
+ * Commas in numbers: "1,250" is a thousands separator, "1,5" or "19,99" is a decimal
+ * comma. Anything else is left alone so the checks flag it rather than guessing.
+ */
+function normalizeCommas(raw: string): string {
+  return raw.replace(/\d[\d,]*(?:\.\d+)?/g, (num) => {
+    if (!num.includes(',')) return num;
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(num)) return num.replace(/,/g, '');
+    if (/^\d+,\d{1,2}$/.test(num)) return num.replace(',', '.');
+    return num;
+  });
+}
+
+function stripNumber(raw: string): string {
+  // Tolerate "18%", "$200", "1,250" and "0,5" from agents.
+  return normalizeCommas(raw.trim().replace(/[%$\s]/g, ''));
+}
+
+type DurationUnit = 'minutes' | 'hours' | 'days';
+const UNIT_PATTERNS: [RegExp, DurationUnit][] = [
+  [/^(m|mins?|minutes?)$/i, 'minutes'],
+  [/^(h|hrs?|hours?)$/i, 'hours'],
+  [/^(d|days?)$/i, 'days'],
+];
+const MINUTES_PER: Record<DurationUnit, number> = { minutes: 1, hours: 60, days: 24 * 60 };
+
+/**
+ * Reads a duration like "90 min", "1.5h", "2 days", "1h 30m" or (for hours) "1:30" and
+ * converts it to `target`. A bare number is taken as already being in `target`. Returns
+ * the raw text when it can't be read, so the normal checks flag it instead of saving a
+ * wrong number.
+ */
+export function parseDuration(raw: string, target: DurationUnit): string {
+  const cleaned = normalizeCommas(raw.trim());
+  const toTarget = (minutes: number) => String(Math.round((minutes / MINUTES_PER[target]) * 100) / 100); // DB keeps 2 decimals
+
+  if (/^-?\d+(?:\.\d+)?$/.test(cleaned)) return cleaned;
+
+  // h:mm, only where the target is hours (in minutes fields "1:30" could mean m:ss).
+  const clock = /^(\d+):([0-5]\d)$/.exec(cleaned);
+  if (clock && target === 'hours') return toTarget(Number(clock[1]) * 60 + Number(clock[2]));
+
+  // One or more "<number> <unit>" parts: "90 min", "1h 30m", "1 hour and 15 minutes".
+  const parts = cleaned.replace(/\band\b/gi, ' ').match(/\d+(?:\.\d+)?\s*[a-z]+\.?/gi);
+  if (!parts || parts.join('').replace(/\s+/g, '') !== cleaned.replace(/\band\b/gi, '').replace(/\s+/g, '')) {
+    return cleaned;
+  }
+  let minutes = 0;
+  for (const part of parts) {
+    const m = /^(\d+(?:\.\d+)?)\s*([a-z]+)\.?$/i.exec(part)!;
+    const unit = UNIT_PATTERNS.find(([re]) => re.test(m[2]))?.[1];
+    if (!unit) return cleaned;
+    minutes += Number(m[1]) * MINUTES_PER[unit];
+  }
+  return toTarget(minutes);
+}
+
+const DURATION_TARGET: Partial<Record<keyof UsageLogDraft, DurationUnit>> = {
+  agentHours: 'hours',
+  retriesMinutes: 'minutes',
+  timeToLimitValue: 'hours',
+};
+
+/** Block keys are always lowercase snake_case; anything else after a gap is chat. */
+const BLOCK_KEY_RE = /^[a-z_]+$/;
+
+/** Finds the PLANMETER v1 block in pasted text (fences and surrounding chat are ignored). */
+export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
+  const draft = emptyDraft(today);
+  const keys: string[] = [];
+  const issues: string[] = [];
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const headerText = (l: string) => l.trim().replace(/^[`>\s]+/, '').toUpperCase();
+  const HEADER = AGENT_ENTRY_HEADER.toUpperCase();
+  // Prefer a line that is just the header; "PlanMeter v1 report below:" is chat about it.
+  let start = lines.findIndex((l) => /^PLANMETER V1:?\s*$/.test(headerText(l)));
+  if (start === -1) start = lines.findIndex((l) => headerText(l).startsWith(HEADER));
+  if (start === -1) return { found: false, draft, keys, issues };
+
+  let sawGap = false;
+  let unlistedPlan: string | null = null;
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i].trim().replace(/^>\s?/, '').replace(/^[-*]\s+/, '');
+    if (line.startsWith('```')) break;
+    if (line === '') {
+      if (keys.length > 0) sawGap = true;
+      continue;
+    }
+    if (line.toUpperCase().startsWith(HEADER)) break; // a second block starts
+    const match = /^([A-Za-z_ ]+?)\s*[:=]\s*(.*)$/.exec(line);
+    if (!match && sawGap) break; // chat after the block, like "Logged! Let me know."
+    if (!match) {
+      issues.push(`Couldn't read the line "${line.slice(0, 60)}".`);
+      continue;
+    }
+    // After a blank line, a line that isn't in the block's own key format is the
+    // agent's chat ("Note: I also..."), not part of the report.
+    if (sawGap && !(BLOCK_KEY_RE.test(match[1].trim()) && KNOWN_KEYS.has(match[1].trim()))) break;
+    const key = match[1].trim().toLowerCase().replace(/\s+/g, '_');
+    const value = match[2].trim();
+    if (!KNOWN_KEYS.has(key)) {
+      issues.push(`Ignored an unknown line: ${key}.`);
+      continue;
+    }
+    if (keys.includes(key)) {
+      issues.push(`"${key}" was listed twice; used the last one.`);
+    } else {
+      keys.push(key);
+    }
+
+    if (key === 'hit_limit') {
+      const v = value.toLowerCase();
+      if (['yes', 'y', 'true'].includes(v)) draft.limitOutcome = 'hit';
+      else if (['no', 'n', 'false'].includes(v)) draft.limitOutcome = 'not_hit';
+      else issues.push('hit_limit should be yes or no.');
+      continue;
+    }
+
+    if (key === 'plan') {
+      const plan = resolvePlan(value);
+      const explicitOther = keys.includes('plan_other');
+      if (plan) {
+        draft.plan = plan;
+        if (!explicitOther) draft.planOther = '';
+      } else {
+        // An unlisted plan name: log it as "other" with that name.
+        draft.plan = 'other';
+        if (!explicitOther) draft.planOther = value.slice(0, 60);
+        unlistedPlan = value.slice(0, 60);
+      }
+      continue;
+    }
+    if (key === 'plan_other') {
+      draft.planOther = value.slice(0, 60);
+      continue;
+    }
+
+    if (key === 'limit_window') {
+      const squashed = value.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(window|limit)$/, '');
+      draft.limitWindow = WINDOW_ALIASES[squashed] ?? value;
+      continue;
+    }
+
+    if (key === 'outcome') {
+      const v = value.toLowerCase();
+      const map: Record<string, string> = { done: 'done', fixed: 'done', yes: 'done', success: 'done', partial: 'partial', partly: 'partial', failed: 'failed', fail: 'failed', no: 'failed', not_fixed: 'failed' };
+      draft.outcome = map[v.replace(/\s+/g, '_')] ?? v;
+      continue;
+    }
+
+    const field = KEY_TO_FIELD[key];
+    const numeric = ['priceUsd', 'filesChanged', 'agentHours', 'prs', 'linesChanged', 'limitPct', 'parallelSessions', 'retriesMinutes', 'timeToLimitValue'];
+    const lowered = ['taskType', 'effort', 'harness', 'outcome', 'bugType'];
+    let parsed = value;
+    const durationTarget = DURATION_TARGET[field];
+    if (durationTarget) parsed = parseDuration(value, durationTarget);
+    else if (numeric.includes(field)) parsed = stripNumber(value);
+    else if (lowered.includes(field)) parsed = value.toLowerCase().replace(/\s+/g, '_');
+    (draft[field] as string) = parsed;
+  }
+
+  if (draft.plan === 'other' && unlistedPlan) {
+    issues.push(`"${unlistedPlan}" isn't one of the listed plans, so it will be logged under Other. Pick the plan on the form if it's listed.`);
+  }
+  // A time to the limit implies they hit it.
+  if (draft.timeToLimitValue !== '' && draft.limitOutcome === '') draft.limitOutcome = 'hit';
+  // Missing effort means "not logged", which the form shows as blank.
+  return { found: true, draft, keys, issues };
+}
+
+export type CheckLevel = 'pass' | 'warn' | 'fail';
+
+export interface EntryCheck {
+  level: CheckLevel;
+  message: string;
+}
+
+const WINDOW_HOURS: Record<string, number> = { '5h': 5, weekly: 24 * 7, monthly: 24 * 30.44 };
+
+/**
+ * Tests an agent's entry before it is saved: hard failures (the same rules the
+ * form and database enforce) and plausibility warnings that a person should look at.
+ */
+export function checkAgentEntry(parsed: ParsedAgentEntry, now: Date = new Date()): EntryCheck[] {
+  const checks: EntryCheck[] = [];
+  if (!parsed.found) {
+    return [{ level: 'fail', message: `No PlanMeter block found. It should start with a line that says ${AGENT_ENTRY_HEADER}.` }];
+  }
+  checks.push({ level: 'pass', message: 'PlanMeter block recognized.' });
+  for (const issue of parsed.issues) checks.push({ level: 'warn', message: issue });
+
+  const result = validateUsageLogDraft(parsed.draft, now);
+  const errorCount = Object.keys(result.errors).length;
+  if (errorCount === 0) {
+    checks.push({ level: 'pass', message: 'Every required field is filled in and in range.' });
+  } else {
+    for (const [field, message] of Object.entries(result.errors)) {
+      checks.push({ level: 'fail', message: `${fieldName(field)}: ${message}` });
+    }
+  }
+
+  const d = parsed.draft;
+  const num = (raw: string): number | null => {
+    if (raw.trim() === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  };
+  const files = num(d.filesChanged);
+  const lines = num(d.linesChanged);
+  const hours = num(d.agentHours);
+  const pct = num(d.limitPct);
+  const price = num(d.priceUsd);
+  const ttl = num(d.timeToLimitValue);
+
+  if (files !== null && lines !== null && files > 0 && lines < files) {
+    checks.push({ level: 'warn', message: 'Fewer lines changed than files changed. Check the git numbers.' });
+  }
+  if (lines !== null && hours !== null && hours > 0 && lines / hours > 5000) {
+    checks.push({ level: 'warn', message: 'Over 5,000 lines per agent hour. Generated or vendored files may be counted.' });
+  }
+  if (pct !== null && pct >= 100 && d.limitOutcome === 'not_hit') {
+    checks.push({ level: 'warn', message: 'Used 100% of the limit but says the limit wasn\'t hit.' });
+  }
+  if (ttl !== null && d.limitWindow in WINDOW_HOURS && ttl > WINDOW_HOURS[d.limitWindow]) {
+    checks.push({ level: 'warn', message: 'The limit lasted longer than its own window. Check the window or the hours.' });
+  }
+  const plan = PLAN_BY_ID[d.plan as PlanId];
+  if (plan?.defaultPriceUsd != null && price !== null && price > 0) {
+    const diff = Math.abs(price - plan.defaultPriceUsd) / plan.defaultPriceUsd;
+    if (diff > 0.5) {
+      checks.push({ level: 'warn', message: `Price differs from the usual $${plan.defaultPriceUsd} for ${plan.label}. Fine if that's what you pay.` });
+    }
+  }
+  if (d.taskType === 'bugfix' && (d.bugType ?? '') === '') {
+    checks.push({ level: 'warn', message: 'Bugfix with no bug_type, so it won\'t count toward bug profiles.' });
+  }
+  if ((d.bugType ?? '') !== '' && d.taskType !== 'bugfix') {
+    checks.push({ level: 'warn', message: 'bug_type is only kept for bugfix sessions, so it will be dropped.' });
+  }
+  if ((d.outcome ?? '') === '') {
+    checks.push({ level: 'warn', message: 'No outcome listed, so it won\'t count toward which model gets things done.' });
+  }
+  if (d.model.trim() === '') {
+    checks.push({ level: 'warn', message: 'No model listed, so this entry won\'t show in model filters.' });
+  }
+  return checks;
+}
+
+function fieldName(field: string): string {
+  const entry = Object.entries(KEY_TO_FIELD).find(([, f]) => f === field);
+  if (entry) return entry[0];
+  if (field === 'limitOutcome') return 'hit_limit';
+  return field;
+}
+
+/** Prints a saved entry back in the agent block format (used for examples and round-trip tests). */
+export function formatAgentEntry(row: UsageLogInsert): string {
+  const out: string[] = [AGENT_ENTRY_HEADER];
+  const add = (key: string, value: string | number | null | undefined) => {
+    if (value === null || value === undefined || value === '') return;
+    out.push(`${key}: ${value}`);
+  };
+  add('plan', row.plan);
+  add('plan_other', row.plan_other);
+  add('price_usd', row.price_usd);
+  add('task_type', row.task_type);
+  add('model', row.model);
+  add('effort', row.effort);
+  add('harness', row.harness);
+  add('harness_other', row.harness_other);
+  add('parallel_sessions', row.parallel_sessions);
+  add('files_changed', row.files_changed);
+  add('lines_changed', row.lines_changed);
+  add('agent_hours', row.agent_hours);
+  add('prs', row.prs);
+  add('retries_minutes', row.retries_minutes);
+  add('limit_pct', row.limit_pct);
+  add('limit_window', row.limit_window);
+  if (row.hit_limit !== null) add('hit_limit', row.hit_limit ? 'yes' : 'no');
+  add('time_to_limit_hours', row.time_to_limit_hours);
+  add('outcome', row.outcome);
+  add('bug_type', row.bug_type);
+  add('work_date', row.work_date);
+  add('note', row.note);
+  return out.join('\n');
+}

@@ -1,3 +1,5 @@
+import { routeHref } from './router';
+
 export function renderPrivacy(): HTMLElement {
   const section = document.createElement('section');
   section.className = 'container';
@@ -9,9 +11,11 @@ export function renderPrivacy(): HTMLElement {
       <h3>What's stored</h3>
       <p>
         When you log a session: the plan, price, model, effort level, tool/harness, task type,
+        whether it got done and the kind of bug (if you logged those),
         work measures (files/lines/hours/PRs), % of limit used and its window, how long the
         limit lasted (if you logged that), retry/fix-up minutes, the date, and an optional note.
-        There are no accounts, no names, no emails collected on the log form.
+        There are no accounts, no names, no emails collected on the log form. A report pasted
+        from your agent is read in your browser, and only the fields above are saved.
       </p>
       <p>
         If you use the feedback form: your message, and your name/email only if you choose to
@@ -41,9 +45,9 @@ export function renderPrivacy(): HTMLElement {
 
       <h3>Deleting your data</h3>
       <p>
-        There are no accounts, so there's nothing tied to you to delete automatically. Local-only
-        "My sessions" live in your browser's storage and you can clear them any time from the
-        compare view. If you want a specific submitted log removed from the public database,
+        There are no accounts, so there's nothing tied to you to delete automatically. The copy of
+        your own sessions lives in your browser's storage, and you can remove any of them from
+        <a href="${routeHref('mine')}">My usage</a>. If you want a specific submitted log removed from the public database,
         use the feedback form with enough detail to find it (date, plan, and task type) and
         I'll take care of it.
       </p>

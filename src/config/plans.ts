@@ -45,9 +45,11 @@ export const PLANS: PlanInfo[] = [
 
 export const PLAN_IDS = PLANS.map((p) => p.id) as PlanId[];
 
-export const PLAN_BY_ID: Record<PlanId, PlanInfo> = Object.fromEntries(
-  PLANS.map((p) => [p.id, p]),
-) as Record<PlanId, PlanInfo>;
+// No prototype, so a pasted "constructor" or "toString" isn't mistaken for a plan.
+export const PLAN_BY_ID: Record<PlanId, PlanInfo> = Object.assign(
+  Object.create(null) as Record<PlanId, PlanInfo>,
+  Object.fromEntries(PLANS.map((p) => [p.id, p])),
+);
 
 export function planLabel(id: PlanId): string {
   return PLAN_BY_ID[id]?.label ?? id;
@@ -125,3 +127,44 @@ export const MODEL_SUGGESTIONS: string[] = [
 ];
 
 export type TimeToLimitUnit = 'hours' | 'days';
+
+/** Did the session get the job done? Reported by the agent skill (0004_outcome_bug_type.sql). */
+export type Outcome = 'done' | 'partial' | 'failed';
+
+export const OUTCOMES: { id: Outcome; label: string }[] = [
+  { id: 'done', label: 'Done' },
+  { id: 'partial', label: 'Partly done' },
+  { id: 'failed', label: "Couldn't do it" },
+];
+
+export const OUTCOME_IDS = OUTCOMES.map((o) => o.id) as Outcome[];
+
+/** Kind of bug, for bugfix sessions. */
+export type BugType =
+  | 'ui'
+  | 'logic'
+  | 'crash'
+  | 'performance'
+  | 'build'
+  | 'test'
+  | 'data'
+  | 'auth'
+  | 'integration'
+  | 'security'
+  | 'other';
+
+export const BUG_TYPES: { id: BugType; label: string }[] = [
+  { id: 'ui', label: 'UI / layout' },
+  { id: 'logic', label: 'Logic' },
+  { id: 'crash', label: 'Crash / error' },
+  { id: 'performance', label: 'Performance' },
+  { id: 'build', label: 'Build / dependencies' },
+  { id: 'test', label: 'Failing test' },
+  { id: 'data', label: 'Data / database' },
+  { id: 'auth', label: 'Sign-in / auth' },
+  { id: 'integration', label: 'API / integration' },
+  { id: 'security', label: 'Security' },
+  { id: 'other', label: 'Other' },
+];
+
+export const BUG_TYPE_IDS = BUG_TYPES.map((b) => b.id) as BugType[];

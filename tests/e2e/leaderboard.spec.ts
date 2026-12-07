@@ -9,8 +9,9 @@ test('leaderboard shows a median and flags an outlier entry', async ({ page }) =
 
   const leaderboardTable = page.locator('table').first();
   await expect(leaderboardTable.getByRole('cell', { name: 'Claude Pro' })).toBeVisible();
-  // n should reflect all 5 mocked rows for Claude Pro.
-  await expect(leaderboardTable.getByRole('cell', { name: '5', exact: true })).toBeVisible();
+  // n counts the entries the median is built from: 5 mocked rows minus the 1 outlier
+  // (left out by default), so 4, which is below 5 and marked low sample.
+  await expect(leaderboardTable.getByRole('cell', { name: /^4 low sample$/ })).toBeVisible();
 
   await expect(page.getByText('outlier', { exact: true })).toBeVisible();
 });

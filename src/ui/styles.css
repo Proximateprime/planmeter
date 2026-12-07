@@ -608,3 +608,602 @@ code {
     align-items: stretch;
   }
 }
+
+/* ---------------------------------------------------------------- polish pass (Dec 2026)
+   The compare page used to open on a tall wall of filters, with the results far below.
+   Now the ranking controls come first, the chip rows stay on one line each on phones
+   (swipe sideways), and on wide screens the filters become a side column that stays in
+   view next to the results. */
+
+.compare-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.25rem;
+  align-items: start;
+}
+
+.compare-results {
+  min-width: 0;
+}
+
+.filters-card h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.9rem;
+}
+
+.filters-panel {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.filters-panel > .field {
+  min-width: 0;
+}
+
+.filters-panel > .field-wide,
+.filters-panel > #custom-date-fields {
+  grid-column: 1 / -1;
+}
+
+.filters-card input[type='checkbox'] {
+  accent-color: var(--brand);
+}
+
+.filters-card .chip {
+  background: var(--surface);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.filters-card .chip:hover {
+  border-color: var(--brand);
+}
+
+/* Limit-window checkboxes read as one row instead of a tall list. */
+.filters-panel .field:has(.filter-window) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1rem;
+}
+
+.filters-panel .field:has(.filter-window) > label {
+  flex-basis: 100%;
+}
+
+@media (max-width: 959px) {
+  .filters-card .chip-group {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filters-card .chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 960px) {
+  .compare-layout {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+
+  .filters-card {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .filters-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters-panel > .field-wide,
+  .filters-panel > #custom-date-fields {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --max-width: 1180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filters-card .chip {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- bolder round (Dec 2026)
+   After Mark's review ("not as drastic as I expected"): PlanMeter opens on a deep green band
+   with a fuel gauge, the thing the app is really about (how much of a plan's limit a session
+   burns). The leaderboard is the headline card, and the empty state is an invitation. */
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  text-align: left;
+  padding-block: clamp(2rem, 5vw, 4rem);
+  margin-top: -2rem;
+  margin-bottom: 1.75rem;
+  color: #e7f4f0;
+  background: #0b4a3d;
+  box-shadow: 0 0 0 100vmax #0b4a3d;
+  clip-path: inset(0 -100vmax);
+}
+
+.hero h1 {
+  color: #ffffff;
+  font-size: clamp(2.1rem, 1.3rem + 3.2vw, 3.6rem);
+  line-height: 1.03;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  margin-bottom: 1rem;
+}
+
+.hero p {
+  color: rgba(231, 244, 240, 0.88);
+  margin: 0 0 1.5rem;
+  max-width: 36rem;
+}
+
+.hero .cta-row {
+  justify-content: flex-start;
+}
+
+.hero .btn {
+  min-height: 46px;
+  padding-inline: 1.25rem;
+  background: transparent;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.hero .btn:hover {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hero .btn.primary {
+  background: #7ee2c4;
+  border-color: #7ee2c4;
+  color: #06302a;
+}
+
+.hero .btn.primary:hover {
+  background: #a3ecd6;
+  border-color: #a3ecd6;
+}
+
+.hero .btn:focus-visible {
+  outline-color: #7ee2c4;
+}
+
+.hero-gauge {
+  width: 100%;
+  max-width: 360px;
+  justify-self: center;
+  overflow: visible;
+}
+
+.hero-gauge .gauge-label {
+  fill: rgba(231, 244, 240, 0.7);
+  font-size: 13px;
+}
+
+.hero-gauge .gauge-fill {
+  stroke-dashoffset: 28;
+  animation: gauge-fill 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.hero-gauge .gauge-needle {
+  transform-origin: 160px 170px;
+  transform: rotate(39deg);
+  animation: gauge-needle 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes gauge-fill {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 28; }
+}
+
+@keyframes gauge-needle {
+  from { transform: rotate(-90deg); }
+  to { transform: rotate(39deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-gauge .gauge-fill,
+  .hero-gauge .gauge-needle {
+    animation: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-gauge {
+    max-width: 240px;
+    order: -1;
+    justify-self: start;
+  }
+}
+
+/* The leaderboard is the headline card */
+.compare-results > .card:first-child {
+  border-top: 4px solid var(--brand);
+}
+
+.compare-results > .card:first-child h2 {
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem);
+  letter-spacing: -0.015em;
+}
+
+.chart svg rect {
+  rx: 6px;
+}
+
+/* Empty state as an invitation */
+.empty-state {
+  padding: 3rem 1.5rem;
+  background:
+    radial-gradient(600px 220px at 50% 0%, var(--brand-tint), transparent 70%),
+    var(--surface);
+  border: 2px dashed color-mix(in srgb, var(--brand) 35%, var(--border));
+}
+
+.empty-state h2 {
+  font-size: clamp(1.4rem, 1.2rem + 1vw, 2rem);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.card {
+  border-radius: 14px;
+}
+
+/* Agent skill page, paste box, checks, profiles and limits */
+.skill-steps {
+  padding-left: 1.25rem;
+  line-height: 1.6;
+}
+
+.skill-text,
+.paste-box textarea {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.82rem;
+}
+
+.skill-text {
+  white-space: pre-wrap;
+  max-height: 32rem;
+  overflow: auto;
+  background: var(--brand-tint);
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 0;
+}
+
+.paste-box textarea {
+  width: 100%;
+  min-height: 11rem;
+}
+
+.check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.check-list li {
+  padding: 0.3rem 0 0.3rem 1.6rem;
+  position: relative;
+}
+
+.check-list li::before {
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+}
+
+.check-list li.pass::before {
+  content: '\2713';
+  color: var(--brand);
+}
+
+.check-list li.warn::before {
+  content: '!';
+  color: var(--accent-warn);
+}
+
+.check-list li.fail::before {
+  content: '\2715';
+  color: var(--danger);
+}
+
+details.manual-form > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.verdict {
+  font-weight: 600;
+}
+
+.verdict.tighter {
+  color: var(--danger);
+}
+
+.verdict.looser {
+  color: var(--brand);
+}
+
+/* ---------------------------------------------------------------- review pass (Dec 7 2026)
+   Header: "Log a session" is the one main action, so it's a button on the right. On
+   phones the page links sit on one row you can swipe, instead of wrapping into a block. */
+.site-header .bar {
+  flex-wrap: nowrap;
+}
+
+nav.main-nav {
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.nav-cta {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.nav-cta.active {
+  box-shadow: 0 0 0 3px var(--brand-tint);
+}
+
+@media (max-width: 860px) {
+  .site-header .bar {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+  nav.main-nav {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -0.25rem;
+  }
+  nav.main-nav::-webkit-scrollbar {
+    display: none;
+  }
+  /* The scrollbar is hidden, so fade the right edge to show there are more links. */
+  nav.main-nav {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    padding-right: 1.5rem;
+  }
+  nav.main-nav a {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .site-header .bar {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* Numbers line up in tables */
+th.num,
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.btn-small {
+  min-height: 32px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input.visually-hidden:focus-visible + label.btn {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* My usage */
+.eyebrow {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.mine-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.mine-stats .stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: var(--brand-tint);
+}
+
+.mine-stats .stat-value {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.mine-stats .stat-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.mine-headline {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.mine-tips {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+}
+
+.mine-tips li + li {
+  margin-top: 0.3rem;
+}
+
+.mine-summary h3 {
+  margin-top: 1.25rem;
+  margin-bottom: 0.2rem;
+}
+
+@media (max-width: 520px) {
+  .mine-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mine-stats .stat {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+}
+
+.get-started {
+  display: inline-block;
+  text-align: left;
+  margin: 0.5rem auto 0;
+  padding-left: 1.4rem;
+  line-height: 1.9;
+}
+
+.recent-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  color: var(--body);
+  font-size: 0.93rem;
+}
+
+.recent-list li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.recent-list li:last-child {
+  border-bottom: 0;
+}
+
+fieldset.field {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+fieldset.field > legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.3rem;
+  color: var(--ink);
+}
+
+/* Keep chart text readable on phones: scroll sideways instead of shrinking to ~6px. */
+@media (max-width: 600px) {
+  .chart {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chart svg {
+    min-width: 560px;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  left: 8px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 8px;
+}
+main:focus {
+  outline: none;
+}
+
+/* Phones: every button keeps a 40px tap target, small ones and the header button included. */
+@media (max-width: 860px) {
+  .nav-cta,
+  .btn-small {
+    min-height: 40px;
+  }
+}
+
+/* Button rows outside the hero had no spacing rule, so wrapped buttons touched. */
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* "Load a saved file" is a label for a hidden file input. Keyboard focus lands on
+   the hidden input, so show the ring on the label people can see. */
+.visually-hidden:focus-visible + label.btn {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* The leaderboard's answer, in a sentence, above the chart. */
+.leader-answer {
+  font-size: 1.02rem;
+  margin: 0.25rem 0 1rem;
+}
+
+/* Limit changes: the plan whose week-by-week detail is showing. */
+.link-btn[aria-pressed='true'] {
+  font-weight: 600;
+  text-decoration: none;
+}

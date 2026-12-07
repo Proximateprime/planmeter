@@ -1,16 +1,18 @@
 import { LIMIT_WINDOWS, PLANS, TASK_TYPES, planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import { fetchUsageLogs } from '../lib/api';
 import { toCsv } from '../lib/csv';
+import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows';
 import { generateExampleData } from '../lib/example-data';
 import { DEFAULT_FILTERS, filterLogs, resolveDateRangePreset, type DateRangePreset, type LogFilters } from '../lib/filters';
 import {
+  MIN_SAMPLE_SIZE,
   WORK_MEASURES,
   computeLeaderboard,
   metricValue,
   type MetricBasis,
   type WorkMeasure,
 } from '../lib/leaderboard';
-import { getMySessions, removeMySession, type MySession } from '../lib/personal-log';
+import { getMySessions, type MySession } from '../lib/personal-log';
 import { escapeHtml } from '../lib/safe-dom';
 import { friendlyLoadError } from '../lib/load-error';
 import { formatTimeToLimit } from '../lib/time-to-limit';
@@ -25,6 +27,7 @@ import {
 import { renderBarChart } from './chart';
 import { renderChipGroup } from './chips';
 import { currentRouteQuery, replaceRouteQuery, routeHref } from './router';
+import { rebuildKeepingFocus } from './keep-focus';
 
 const PAGE_SIZE = 25;
 const LOAD_TIMEOUT_MS = 10000;
@@ -76,7 +79,7 @@ function formatNumber(value: number): string {
 
 function metricLabel(measure: WorkMeasure, basis: MetricBasis): string {
   const measureLabel = WORK_MEASURES.find((m) => m.id === measure)!.label;
-  return basis === 'perDollar' ? `${measureLabel} per $` : `${measureLabel} (raw)`;
+  return basis === 'perDollar' ? `${measureLabel} per $` : `${measureLabel} per 1% of a month's limit`;
 }
 
 function loadLocalState(): Partial<CompareState> | null {
@@ -112,7 +115,7 @@ export function renderCompare(): HTMLElement {
     loadTimedOut: false,
     showExample: false,
     filters: { ...DEFAULT_FILTERS, ...initialParsed.filters },
-    datePreset: 'all',
+    datePreset: initialParsed.datePreset ?? 'all',
     measure: initialParsed.measure ?? DEFAULT_COMPARE_VIEW_STATE.measure,
     basis: initialParsed.basis ?? DEFAULT_COMPARE_VIEW_STATE.basis,
     excludeOutliers: initialParsed.excludeOutliers ?? true,
@@ -129,13 +132,16 @@ export function renderCompare(): HTMLElement {
   function persistUrlAndLocal(): void {
     const params = serializeCompareState({
       filters: state.filters,
+      datePreset: state.datePreset,
       measure: state.measure,
       basis: state.basis,
       excludeOutliers: state.excludeOutliers,
       myPlansOnly: state.myPlansOnly,
       columns: state.columns,
     });
-    replaceRouteQuery(params);
+    // A late load finishing after the person left this page must not touch their URL or saved view.
+    if (!section.isConnected) return;
+    replaceRouteQuery(params, 'compare');
     saveLocalState(params);
   }
 
@@ -145,20 +151,26 @@ export function renderCompare(): HTMLElement {
     render();
   }
 
+  let loadGeneration = 0;
   function startLoad(): void {
+    // Each Retry starts a new load; an older request that finishes late is ignored.
+    const generation = ++loadGeneration;
     state.logs = null;
     state.loadError = null;
     state.loadTimedOut = false;
+    if (timeoutHandle) clearTimeout(timeoutHandle);
     timeoutHandle = setTimeout(() => {
-      if (state.logs === null) setState({ loadTimedOut: true });
+      if (generation === loadGeneration && state.logs === null) setState({ loadTimedOut: true });
     }, LOAD_TIMEOUT_MS);
 
     fetchUsageLogs()
       .then((logs) => {
+        if (generation !== loadGeneration) return;
         if (timeoutHandle) clearTimeout(timeoutHandle);
         setState({ logs, loadTimedOut: false });
       })
       .catch((err: unknown) => {
+        if (generation !== loadGeneration) return;
         if (timeoutHandle) clearTimeout(timeoutHandle);
         setState({ logs: [], loadError: err instanceof Error ? err.message : String(err), loadTimedOut: false });
       });
@@ -191,76 +203,35 @@ export function renderCompare(): HTMLElement {
       for (const e of plan.entries) outlierById.set(e.log.id, e.isOutlier);
     }
 
-    const header = [
-      'work_date',
-      'plan',
-      'plan_other',
-      'price_usd',
-      'model',
-      'effort',
-      'harness',
-      'task_type',
-      'files_changed',
-      'lines_changed',
-      'agent_hours',
-      'prs',
-      'limit_pct',
-      'limit_window',
-      'hit_limit',
-      'time_to_limit_hours',
-      'retries_minutes',
-      `metric_${state.measure}_${state.basis}`,
-      'is_outlier_for_selected_metric',
-      'note',
-    ];
+    const header = [...USAGE_CSV_HEADER, `metric_${state.measure}_${state.basis}`, 'is_outlier_for_selected_metric', 'note'];
     const rows = filtered.map((log) => {
       const metric = metricValue(log, state.measure, state.basis);
-      return [
-        log.work_date,
-        log.plan,
-        log.plan_other ?? '',
-        String(log.price_usd),
-        log.model ?? '',
-        log.effort ?? '',
-        log.harness ?? '',
-        log.task_type,
-        log.files_changed === null ? '' : String(log.files_changed),
-        log.lines_changed === null ? '' : String(log.lines_changed),
-        log.agent_hours === null ? '' : String(log.agent_hours),
-        log.prs === null ? '' : String(log.prs),
-        String(log.limit_pct),
-        log.limit_window,
-        log.hit_limit === null ? '' : String(log.hit_limit),
-        log.time_to_limit_hours === null ? '' : String(log.time_to_limit_hours),
-        log.retries_minutes === null ? '' : String(log.retries_minutes),
-        metric === null ? '' : String(metric),
-        outlierById.get(log.id) ? 'true' : 'false',
-        log.note ?? '',
-      ];
+      return [...usageCsvRow(log), metric === null ? '' : String(metric), outlierById.get(log.id) ? 'true' : 'false', log.note ?? ''];
     });
-
-    const csv = toCsv([header, ...rows]);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `planmeter-export-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    // Example rows get their own file name and a first column saying so, so made-up
+    // numbers can't pass for real ones once the file leaves the page.
+    const fake = state.showExample;
+    const table = fake ? [['example_data', ...header], ...rows.map((r) => ['made up', ...r])] : [header, ...rows];
+    const name = `planmeter-${fake ? 'EXAMPLE' : 'export'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    downloadText(name, toCsv(table), 'text/csv;charset=utf-8;');
   }
 
   function distinctModels(): string[] {
     const logs = state.showExample ? generateExampleData() : state.logs ?? [];
-    const set = new Set<string>();
-    for (const l of logs) if (l.model) set.add(l.model);
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    // One chip per model, ignoring case ("Opus 5.5" and "opus 5.5" are the same model),
+    // plus any model already selected, so a filter from a shared link can always be cleared.
+    const byKey = new Map<string, string>();
+    for (const m of state.filters.models ?? []) byKey.set(m.trim().toLowerCase(), m.trim());
+    for (const l of logs) {
+      const m = (l.model ?? '').trim();
+      if (m && !byKey.has(m.toLowerCase())) byKey.set(m.toLowerCase(), m);
+    }
+    return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b));
   }
 
   function renderFiltersPanel(): HTMLElement {
     const wrap = document.createElement('div');
-    wrap.className = 'card';
+    wrap.className = 'card filters-card';
 
     const header = document.createElement('div');
     header.innerHTML = `<h2>Filters &amp; ranking</h2>`;
@@ -271,13 +242,14 @@ export function renderCompare(): HTMLElement {
 
     // Plans chips
     const plansField = document.createElement('div');
-    plansField.className = 'field';
+    plansField.className = 'field field-wide';
     plansField.innerHTML = `<label>Plans</label>`;
     const plansChips = renderChipGroup(
       'plans',
       PLANS.map((p) => ({ id: p.id, label: p.label })),
       state.filters.plans,
       (selected) => setState({ filters: { ...state.filters, plans: selected as PlanId[] }, page: 1 }),
+      'Plans',
     );
     plansField.appendChild(plansChips.el);
     const plansHint = document.createElement('p');
@@ -288,13 +260,14 @@ export function renderCompare(): HTMLElement {
 
     // Task type chips
     const taskField = document.createElement('div');
-    taskField.className = 'field';
+    taskField.className = 'field field-wide';
     taskField.innerHTML = `<label>Task type</label>`;
     const taskChips = renderChipGroup(
       'tasks',
       TASK_TYPES.map((t) => ({ id: t.id, label: t.label })),
       state.filters.taskTypes,
       (selected) => setState({ filters: { ...state.filters, taskTypes: selected as TaskType[] }, page: 1 }),
+      'Task type',
     );
     taskField.appendChild(taskChips.el);
     const taskHint = document.createElement('p');
@@ -307,13 +280,14 @@ export function renderCompare(): HTMLElement {
     const models = distinctModels();
     if (models.length > 0) {
       const modelField = document.createElement('div');
-      modelField.className = 'field';
+      modelField.className = 'field field-wide';
       modelField.innerHTML = `<label>Model</label>`;
       const modelChips = renderChipGroup(
         'models',
         models.map((m) => ({ id: m, label: m })),
         state.filters.models ?? [],
         (selected) => setState({ filters: { ...state.filters, models: selected }, page: 1 }),
+        'Model',
       );
       modelField.appendChild(modelChips.el);
       panel.appendChild(modelField);
@@ -375,14 +349,14 @@ export function renderCompare(): HTMLElement {
       <label for="filter-basis">Compare by</label>
       <select id="filter-basis">
         <option value="perDollar">Work per $ (monthly)</option>
-        <option value="perPctLimit">Raw numbers</option>
+        <option value="perPctLimit">Work per 1% of the limit</option>
       </select>
     `;
     panel.appendChild(basisField);
 
     // Toggles
     const togglesField = document.createElement('div');
-    togglesField.className = 'field';
+    togglesField.className = 'field field-wide';
     togglesField.innerHTML = `
       <div class="checkbox-row">
         <input type="checkbox" id="filter-excludeoutliers" ${state.excludeOutliers ? 'checked' : ''} />
@@ -401,7 +375,7 @@ export function renderCompare(): HTMLElement {
 
     // Column picker
     const columnsField = document.createElement('div');
-    columnsField.className = 'field';
+    columnsField.className = 'field field-wide';
     columnsField.innerHTML = `<label>Columns to show</label>`;
     const columnsGroup = document.createElement('div');
     columnsGroup.className = 'chip-group';
@@ -415,6 +389,9 @@ export function renderCompare(): HTMLElement {
     }
     columnsField.appendChild(columnsGroup);
     panel.appendChild(columnsField);
+
+    // The ranking controls decide what the whole page shows, so they come first.
+    panel.prepend(measureField, basisField, dateField, customDateField);
 
     wrap.appendChild(panel);
 
@@ -453,12 +430,15 @@ export function renderCompare(): HTMLElement {
       const { from, to } = resolveDateRangePreset(preset, new Date());
       setState({ datePreset: preset, filters: { ...state.filters, dateFrom: from, dateTo: to }, page: 1 });
     });
-    dateFromInput.addEventListener('change', () => {
-      setState({ filters: { ...state.filters, dateFrom: dateFromInput.value || null }, page: 1 });
-    });
-    dateToInput.addEventListener('change', () => {
-      setState({ filters: { ...state.filters, dateTo: dateToInput.value || null }, page: 1 });
-    });
+    // A From after the To would match nothing, so take the two dates in either order.
+    const setCustomDates = () => {
+      let from = dateFromInput.value || null;
+      let to = dateToInput.value || null;
+      if (from && to && from > to) [from, to] = [to, from];
+      setState({ filters: { ...state.filters, dateFrom: from, dateTo: to }, page: 1 });
+    };
+    dateFromInput.addEventListener('change', setCustomDates);
+    dateToInput.addEventListener('change', setCustomDates);
 
     const measureSelect = wrap.querySelector<HTMLSelectElement>('#filter-measure')!;
     measureSelect.value = state.measure;
@@ -491,11 +471,13 @@ export function renderCompare(): HTMLElement {
         <button class="btn primary" id="retry-load-btn" type="button">Retry</button>
       `;
       wrap.querySelector('#retry-load-btn')!.addEventListener('click', () => {
-        setState({ loadTimedOut: false });
+        if (timeoutHandle) clearTimeout(timeoutHandle);
         startLoad();
+        render();
       });
     } else {
       wrap.innerHTML = `
+        <span class="visually-hidden">Loading sessions…</span>
         <div class="skeleton-row"></div>
         <div class="skeleton-row"></div>
         <div class="skeleton-row" style="width: 60%;"></div>
@@ -512,7 +494,10 @@ export function renderCompare(): HTMLElement {
       <p>${escapeHtml(friendlyLoadError(message))}</p>
       <button class="btn primary" id="retry-load-btn" type="button">Retry</button>
     `;
-    wrap.querySelector('#retry-load-btn')!.addEventListener('click', () => startLoad());
+    wrap.querySelector('#retry-load-btn')!.addEventListener('click', () => {
+      startLoad();
+      render(); // show the loading skeleton straight away
+    });
     return wrap;
   }
 
@@ -521,13 +506,34 @@ export function renderCompare(): HTMLElement {
     wrap.className = 'card empty-state';
     wrap.innerHTML = `
       <h2>No sessions logged yet. Yours would be the first.</h2>
-      <p>Logging one takes under a minute.</p>
+      <ol class="get-started">
+        <li><a href="${routeHref('skill')}">Give your agent the PlanMeter skill</a> (one file)</li>
+        <li>After a session, it prints a short report</li>
+        <li>Paste it on Log a session and press Save</li>
+      </ol>
       <div class="cta-row" style="justify-content:center;">
         <a class="btn primary" href="${routeHref('log')}">Log a session</a>
         <button class="btn" id="try-example-btn" type="button">Show example data (fake, for layout only)</button>
       </div>
     `;
     wrap.querySelector('#try-example-btn')!.addEventListener('click', () => setState({ showExample: true }));
+    return wrap;
+  }
+
+  function renderNoMatchState(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'card empty-state';
+    const total = (state.showExample ? generateExampleData() : state.logs ?? []).length;
+    wrap.innerHTML = `
+      <h2>No sessions match these filters</h2>
+      <p>${total} session${total === 1 ? '' : 's'} logged in all. Loosen a filter to see them.</p>
+      <div class="cta-row" style="justify-content:center;">
+        <button class="btn primary" id="clear-filters-btn" type="button">Clear all filters</button>
+      </div>
+    `;
+    wrap.querySelector('#clear-filters-btn')!.addEventListener('click', () =>
+      setState({ filters: { ...DEFAULT_FILTERS, models: [] }, datePreset: 'all', myPlansOnly: false, page: 1 }),
+    );
     return wrap;
   }
 
@@ -561,6 +567,9 @@ export function renderCompare(): HTMLElement {
       wrap.appendChild(p);
       return wrap;
     }
+
+    // Say the answer in a sentence before the chart, so nobody has to read the chart to get it.
+    wrap.appendChild(leaderAnswer(withData));
 
     const chartWrap = document.createElement('div');
     chartWrap.className = 'chart';
@@ -601,8 +610,9 @@ export function renderCompare(): HTMLElement {
 
     const vsLink = document.createElement('p');
     vsLink.className = 'hint';
-    if (withData.length >= 2) {
-      const params = new URLSearchParams({ a: withData[0].plan, b: withData[1].plan });
+    const listed = withData.filter((s) => s.plan !== 'other');
+    if (listed.length >= 2) {
+      const params = new URLSearchParams({ a: listed[0].plan, b: listed[1].plan });
       vsLink.innerHTML = `<a href="${routeHref('vs', params)}">Compare two plans head to head &rarr;</a>`;
     } else {
       vsLink.innerHTML = `<a href="${routeHref('vs')}">Compare two plans head to head &rarr;</a>`;
@@ -610,6 +620,35 @@ export function renderCompare(): HTMLElement {
     wrap.appendChild(vsLink);
 
     return wrap;
+  }
+
+  function leaderAnswer(withData: ReturnType<typeof computeLeaderboard>): HTMLElement {
+    const p = document.createElement('p');
+    p.className = 'leader-answer';
+    const ranked = withData.filter((s) => !s.lowSample);
+    const label = metricLabel(state.measure, state.basis);
+    // "Files changed" reads "files changed" mid-sentence; "PRs merged" keeps its capitals.
+    const what = /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
+    if (ranked.length === 0) {
+      p.textContent = `Not enough sessions to name a leader yet: each plan needs ${MIN_SAMPLE_SIZE}. The figures below are early.`;
+      return p;
+    }
+    const [first, second] = ranked;
+    const lead = document.createElement('strong');
+    lead.textContent = planLabel(first.plan);
+    p.append(lead, ` leads on ${what}, with a median of ${formatNumber(first.median!)} over ${first.n} sessions.`);
+    if (second) {
+      const ratio = second.median! > 0 ? first.median! / second.median! : null;
+      const gap = ratio !== null && ratio >= 1.05 ? `about ${ratio.toLocaleString(undefined, { maximumFractionDigits: 1 })}× ` : '';
+      p.append(
+        gap
+          ? ` That's ${gap}the next plan, ${planLabel(second.plan)} (${formatNumber(second.median!)}).`
+          : ratio === null
+            ? ` Next is ${planLabel(second.plan)} (${formatNumber(second.median!)}).`
+            : ` ${planLabel(second.plan)} is close behind (${formatNumber(second.median!)}).`,
+      );
+    }
+    return p;
   }
 
   function sortedFiltered(filtered: UsageLog[]): UsageLog[] {
@@ -631,9 +670,15 @@ export function renderCompare(): HTMLElement {
           av = a.log.limit_pct;
           bv = b.log.limit_pct;
           break;
-        default:
-          av = a.metric ?? -Infinity;
-          bv = b.metric ?? -Infinity;
+        default: {
+          // Entries without this measure have no value to sort by: keep them at the end
+          // either way. (-Infinity minus -Infinity is NaN, which scrambles the order.)
+          if (a.metric === null || b.metric === null) {
+            return a.metric === b.metric ? 0 : a.metric === null ? 1 : -1;
+          }
+          av = a.metric;
+          bv = b.metric;
+        }
       }
       return (av - bv) * dirMul;
     });
@@ -661,6 +706,7 @@ export function renderCompare(): HTMLElement {
         </select>
       </div>
       <div class="field" style="margin:0;">
+        <label for="sort-dir" class="visually-hidden">Sort order</label>
         <select id="sort-dir">
           <option value="desc">Descending</option>
           <option value="asc">Ascending</option>
@@ -707,7 +753,7 @@ export function renderCompare(): HTMLElement {
             td.textContent = log.model ?? '—';
             break;
           case 'task':
-            td.textContent = log.task_type;
+            td.textContent = TASK_TYPES.find((t) => t.id === log.task_type)?.label ?? log.task_type;
             break;
           case 'files':
             td.textContent = log.files_changed === null ? '—' : String(log.files_changed);
@@ -725,7 +771,7 @@ export function renderCompare(): HTMLElement {
             td.textContent = `${log.limit_pct}%`;
             break;
           case 'window':
-            td.textContent = log.limit_window;
+            td.textContent = LIMIT_WINDOWS.find((w) => w.id === log.limit_window)?.label ?? log.limit_window;
             break;
           case 'timeToLimit':
             td.textContent = log.hit_limit === false ? "didn't hit it" : formatTimeToLimit(log.time_to_limit_hours);
@@ -792,7 +838,7 @@ export function renderCompare(): HTMLElement {
 
   function renderMySessionsCard(): HTMLElement {
     const wrap = document.createElement('div');
-    wrap.className = 'card';
+    wrap.className = 'card my-sessions-teaser';
     const sessions: MySession[] = getMySessions();
     const title = document.createElement('h2');
     title.textContent = `My sessions (${sessions.length})`;
@@ -801,49 +847,36 @@ export function renderCompare(): HTMLElement {
     if (sessions.length === 0) {
       const p = document.createElement('p');
       p.className = 'muted';
-      p.textContent = "You haven't logged any sessions from this browser yet.";
+      p.textContent = "You haven't logged any sessions from this browser yet. Once you have, My usage shows how many fit in your window.";
       wrap.appendChild(p);
       return wrap;
     }
 
-    const hint = document.createElement('p');
-    hint.className = 'hint';
-    hint.textContent = "Stored only in this browser. No accounts — clearing your browser data clears this list too.";
-    wrap.appendChild(hint);
-
-    const tableScroll = document.createElement('div');
-    tableScroll.className = 'table-scroll';
-    const rows = sessions
+    const recent = sessions
+      .slice(0, 3)
       .map(
-        (s) => `
-      <tr>
-        <td>${escapeHtml(s.entry.work_date)}</td>
-        <td>${escapeHtml(planLabel(s.entry.plan))}</td>
-        <td>${escapeHtml(s.entry.task_type)}</td>
-        <td>${s.entry.limit_pct}%</td>
-        <td><button class="btn" data-delete-id="${escapeHtml(s.id)}" type="button">Delete</button></td>
-      </tr>`,
+        (s) =>
+          `<li>${escapeHtml(s.entry.work_date)} · ${escapeHtml(planLabel(s.entry.plan))} · ${escapeHtml(
+            TASK_TYPES.find((t) => t.id === s.entry.task_type)?.label ?? s.entry.task_type,
+          )} · ${Number(s.entry.limit_pct)}%</li>`,
       )
       .join('');
-    tableScroll.innerHTML = `
-      <table>
-        <thead><tr><th>Date</th><th>Plan</th><th>Task</th><th>% limit</th><th></th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+    const body = document.createElement('div');
+    body.innerHTML = `
+      <ul class="recent-list">${recent}</ul>
+      <a class="btn" href="${routeHref('mine')}">See my usage &rarr;</a>
     `;
-    wrap.appendChild(tableScroll);
-
-    for (const btn of Array.from(wrap.querySelectorAll<HTMLButtonElement>('[data-delete-id]'))) {
-      btn.addEventListener('click', () => {
-        removeMySession(btn.dataset.deleteId!);
-        setState({ mySessionsVersion: state.mySessionsVersion + 1 });
-      });
-    }
-
+    wrap.appendChild(body);
     return wrap;
   }
 
   function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
+    // The whole section is rebuilt on every change; keep the filter column's own scroll position.
+    const filtersScroll = section.querySelector<HTMLElement>('.filters-card')?.scrollTop ?? 0;
     section.innerHTML = '';
 
     if (state.showExample) {
@@ -853,31 +886,40 @@ export function renderCompare(): HTMLElement {
       section.appendChild(banner);
     }
 
-    section.appendChild(renderFiltersPanel());
+    // Filters sit in a side column on wide screens so the results are visible straight away.
+    const layout = document.createElement('div');
+    layout.className = 'compare-layout';
+    const results = document.createElement('div');
+    results.className = 'compare-results';
+    layout.appendChild(renderFiltersPanel());
+    layout.appendChild(results);
+    section.appendChild(layout);
+    const filtersCard = layout.querySelector<HTMLElement>('.filters-card');
+    if (filtersCard) filtersCard.scrollTop = filtersScroll;
 
     if (state.logs === null && !state.showExample) {
-      section.appendChild(renderLoadingState());
+      results.appendChild(renderLoadingState());
       return;
     }
 
     if (state.loadError && !state.showExample) {
       // Don't also claim "no sessions logged yet": we don't know that.
-      section.appendChild(renderErrorState(state.loadError));
-      section.appendChild(renderMySessionsCard());
+      results.appendChild(renderErrorState(state.loadError));
+      results.appendChild(renderMySessionsCard());
       return;
     }
 
     const filtered = filteredLogs();
 
     if (filtered.length === 0) {
-      section.appendChild(renderEmptyState());
-      section.appendChild(renderMySessionsCard());
+      results.appendChild(sourceLogs().length === 0 && !state.myPlansOnly ? renderEmptyState() : renderNoMatchState());
+      results.appendChild(renderMySessionsCard());
       return;
     }
 
-    section.appendChild(renderLeaderboardCard(filtered));
-    section.appendChild(renderEntriesCard(filtered));
-    section.appendChild(renderMySessionsCard());
+    results.appendChild(renderLeaderboardCard(filtered));
+    results.appendChild(renderEntriesCard(filtered));
+    results.appendChild(renderMySessionsCard());
   }
 
   render();

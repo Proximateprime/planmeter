@@ -6,7 +6,7 @@
  */
 export function csvEscapeCell(raw: string): string {
   let value = raw;
-  if (/^[=+\-@]/.test(value)) {
+  if (/^[\s]*[=+\-@]/.test(value) || /^[\t\r]/.test(value)) {
     value = `'${value}`;
   }
   const needsQuoting = /[",\n\r]/.test(value);

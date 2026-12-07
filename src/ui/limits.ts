@@ -1,0 +1,142 @@
+import { PLANS, planLabel, type PlanId } from '../config/plans';
+import { generateExampleData } from '../lib/example-data';
+import { WORK_MEASURES, type WorkMeasure } from '../lib/leaderboard';
+import { computeLimitTrend, RECENT_DAYS, VERDICT_TEXT, type LimitTrend } from '../lib/limit-trend';
+import { errorCard, exampleBanner, loadingCard, loadLogs, nowFor, type LoadedData } from './data-loader';
+import { routeHref } from './router';
+import { rebuildKeepingFocus } from './keep-focus';
+
+function formatNumber(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—';
+  const abs = Math.abs(value);
+  return value.toLocaleString(undefined, { maximumFractionDigits: abs >= 100 ? 0 : abs >= 10 ? 1 : 2 });
+}
+
+function changeText(trend: LimitTrend): string {
+  if (trend.change === null) return '—';
+  const sign = trend.change > 0 ? '+' : '';
+  return `${sign}${Math.round(trend.change * 100)}%`;
+}
+
+/** Has any plan's limit changed? Work per 1% of a month's limit, recent vs before. */
+export function renderLimits(): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'container';
+  let data: LoadedData = { logs: null, error: null };
+  let showExample = false;
+  let measure: WorkMeasure = 'lines_changed';
+  // Until someone picks a plan, show the one with the most sessions.
+  let detailPlan: PlanId | null = null;
+
+  const reload = () => loadLogs((d) => ((data = d), render()));
+  reload();
+
+  function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
+    section.innerHTML = '';
+    if (showExample) section.appendChild(exampleBanner());
+
+    const intro = document.createElement('div');
+    intro.className = 'card';
+    intro.innerHTML = `
+      <h2>Have the limits changed?</h2>
+      <p class="muted">
+        If the same work starts using more of a plan's limit, the plan got tighter, whatever the
+        pricing page says. This compares work per 1% of a month's limit over the last
+        ${RECENT_DAYS} days with the weeks before. <a href="${routeHref('about')}">How the windows are compared</a>.
+      </p>
+      <div class="inline-fields">
+        <div class="field">
+          <label for="limits-measure">Work measure</label>
+          <select id="limits-measure">${WORK_MEASURES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="limits-example" ${showExample ? 'checked' : ''} />
+        <label for="limits-example">Show example data (fake, for layout only)</label>
+      </div>
+    `;
+    const measureSelect = intro.querySelector<HTMLSelectElement>('#limits-measure')!;
+    measureSelect.value = measure;
+    measureSelect.addEventListener('change', () => {
+      measure = measureSelect.value as WorkMeasure;
+      render();
+    });
+    intro.querySelector('#limits-example')!.addEventListener('change', (e) => {
+      showExample = (e.target as HTMLInputElement).checked;
+      render();
+    });
+    section.appendChild(intro);
+
+    if (!showExample && data.logs === null) {
+      section.appendChild(loadingCard());
+      return;
+    }
+    if (!showExample && data.error) section.appendChild(errorCard(data.error, reload));
+
+    const logs = showExample ? generateExampleData(400) : data.logs ?? [];
+    const now = nowFor(logs, showExample);
+    const trends = PLANS.filter((p) => p.id !== 'other').map((p) => computeLimitTrend(logs, p.id, measure, now));
+
+    const busiest = [...trends].sort((x, y) => y.recent.n + y.baseline.n - (x.recent.n + x.baseline.n))[0];
+    const trend = trends.find((t) => t.plan === detailPlan) ?? busiest ?? trends[0];
+
+    const summary = document.createElement('div');
+    summary.className = 'card';
+    summary.innerHTML = `
+      <h3>Every plan</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Plan</th><th>Last ${RECENT_DAYS} days</th><th>Before</th><th>Change in work per 1%</th><th>Reading</th></tr></thead>
+          <tbody>
+            ${trends
+              .map(
+                (t) => `<tr>
+                  <td><button type="button" class="link-btn" data-plan="${t.plan}" aria-pressed="${t.plan === trend.plan}">${planLabel(t.plan)}</button></td>
+                  <td>${formatNumber(t.recent.median)} <span class="muted">n=${t.recent.n}</span></td>
+                  <td>${formatNumber(t.baseline.median)} <span class="muted">n=${t.baseline.n}</span></td>
+                  <td>${changeText(t)}</td>
+                  <td><span class="verdict ${t.verdict}">${t.verdict === 'not_enough_data' ? 'Not enough logs' : VERDICT_TEXT[t.verdict]}</span></td>
+                </tr>`,
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Numbers are median work per 1% of a month's limit. Higher means more work for the same limit.</p>
+    `;
+    for (const btn of Array.from(summary.querySelectorAll<HTMLButtonElement>('[data-plan]'))) {
+      btn.addEventListener('click', () => {
+        detailPlan = btn.dataset.plan as PlanId;
+        render();
+      });
+    }
+    section.appendChild(summary);
+
+    const detail = document.createElement('div');
+    detail.className = 'card';
+    detail.innerHTML = `
+      <h3>${planLabel(trend.plan)}, week by week</h3>
+      <p class="verdict ${trend.verdict}">${VERDICT_TEXT[trend.verdict]}</p>
+      ${
+        trend.weeks.length === 0
+          ? '<p class="muted">No logs for this plan yet.</p>'
+          : `<div class="table-scroll"><table>
+              <thead><tr><th>Week of</th><th>Median work per 1%</th><th>Sessions</th></tr></thead>
+              <tbody>${trend.weeks
+                .slice(-12)
+                .reverse()
+                .map((w) => `<tr><td>${w.weekStart}</td><td>${formatNumber(w.medianWorkPerPct)}</td><td>${w.n}</td></tr>`)
+                .join('')}</tbody>
+            </table></div>`
+      }
+    `;
+    section.appendChild(detail);
+  }
+
+  render();
+  return section;
+}

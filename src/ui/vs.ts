@@ -1,4 +1,4 @@
-import { PLANS, planLabel, type PlanId } from '../config/plans';
+import { LIMIT_WINDOWS, PLANS, TASK_TYPES, planLabel, type PlanId } from '../config/plans';
 import { fetchUsageLogs } from '../lib/api';
 import { generateExampleData } from '../lib/example-data';
 import { WORK_MEASURES, type MetricBasis, type WorkMeasure } from '../lib/leaderboard';
@@ -7,8 +7,11 @@ import type { UsageLog } from '../lib/types';
 import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
 import { currentRouteQuery, replaceRouteQuery } from './router';
-import { escapeHtml } from '../lib/safe-dom';
-import { friendlyLoadError } from '../lib/load-error';
+import { errorCard, loadingCard } from './data-loader';
+import { rebuildKeepingFocus } from './keep-focus';
+
+/** "Other" lumps every unlisted plan together, so it can't stand for one plan here. */
+const VS_PLANS = PLANS.filter((p) => p.id !== 'other');
 
 interface VsLocalState {
   logs: UsageLog[] | null;
@@ -36,14 +39,15 @@ export function renderVs(): HTMLElement {
     logs: null,
     loadError: null,
     showExample: false,
-    a: parsed.a ?? 'claude_max_20x',
-    b: parsed.b ?? 'devin',
-    measure: 'files_changed',
+    a: parsed.a && parsed.a !== 'other' ? parsed.a : 'claude_max_20x',
+    b: parsed.b && parsed.b !== 'other' ? parsed.b : 'chatgpt_pro',
+    measure: parsed.measure ?? 'files_changed',
     basis: 'perDollar',
   };
 
   function persistUrl(): void {
-    replaceRouteQuery(serializeVsState({ a: state.a, b: state.b }));
+    if (!section.isConnected) return;
+    replaceRouteQuery(serializeVsState({ a: state.a, b: state.b, measure: state.measure }), 'vs');
   }
 
   function setState(patch: Partial<VsLocalState>): void {
@@ -61,6 +65,10 @@ export function renderVs(): HTMLElement {
   }
 
   function render(): void {
+    rebuildKeepingFocus(section, renderNow);
+  }
+
+  function renderNow(): void {
     section.innerHTML = '';
 
     const intro = document.createElement('div');
@@ -81,11 +89,11 @@ export function renderVs(): HTMLElement {
       <div class="inline-fields">
         <div class="field">
           <label for="vs-plan-a">Plan A</label>
-          <select id="vs-plan-a">${PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
+          <select id="vs-plan-a">${VS_PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
         </div>
         <div class="field">
           <label for="vs-plan-b">Plan B</label>
-          <select id="vs-plan-b">${PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
+          <select id="vs-plan-b">${VS_PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}</select>
         </div>
         <div class="field">
           <label for="vs-measure">Work measure</label>
@@ -107,24 +115,18 @@ export function renderVs(): HTMLElement {
     section.appendChild(picker);
 
     if (state.logs === null && !state.showExample) {
-      const loading = document.createElement('div');
-      loading.className = 'card';
-      loading.setAttribute('role', 'status');
-      loading.innerHTML = `<div class="skeleton-row"></div><div class="skeleton-row" style="width: 60%;"></div>`;
-      section.appendChild(loading);
+      section.appendChild(loadingCard());
       return;
     }
 
     if (state.loadError && !state.showExample) {
-      const errorBox = document.createElement('div');
-      errorBox.className = 'card status-banner error';
-      errorBox.innerHTML = `<p>${escapeHtml(friendlyLoadError(state.loadError))}</p><button class="btn primary" id="vs-retry" type="button">Retry</button>`;
-      section.appendChild(errorBox);
-      errorBox.querySelector('#vs-retry')!.addEventListener('click', () => {
-        fetchUsageLogs()
-          .then((logs) => setState({ logs, loadError: null }))
-          .catch((err: unknown) => setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) }));
-      });
+      section.appendChild(
+        errorCard(state.loadError, () => {
+          fetchUsageLogs()
+            .then((logs) => setState({ logs, loadError: null }))
+            .catch((err: unknown) => setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) }));
+        }),
+      );
     }
 
     const result = computeHeadHead();
@@ -139,15 +141,28 @@ export function renderVs(): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'card';
 
-    if (!result.enoughData) {
-      wrap.innerHTML = `<p class="status-banner info">${result.message}</p>`;
+    if (state.a === state.b) {
+      const same = document.createElement('p');
+      same.className = 'status-banner info';
+      same.textContent = 'Both sides are the same plan. Pick a different Plan B to compare.';
+      wrap.appendChild(same);
+    } else if (!result.enoughData && result.message) {
+      const msg = document.createElement('p');
+      msg.className = 'status-banner info';
+      msg.textContent = result.message;
+      wrap.appendChild(msg);
+    } else if (result.enoughData) {
+      wrap.appendChild(verdictLine(result));
     }
 
     const sides = [result.a, result.b];
     const rows = [
       {
         label: 'Sample size',
-        values: sides.map((s) => `n = ${s.n}${s.n < 5 ? ' <span class="badge low-sample">low sample</span>' : ''}`),
+        values: sides.map(
+          (s) =>
+            `n = ${s.n}${s.nLogs !== s.n ? ` <span class="muted">(of ${s.nLogs})</span>` : ''}${s.n < 5 ? ' <span class="badge low-sample">low sample</span>' : ''}`,
+        ),
       },
       {
         label: 'Median work per $ (monthly)',
@@ -165,6 +180,8 @@ export function renderVs(): HTMLElement {
       },
     ];
 
+    const measureLabel = WORK_MEASURES.find((m) => m.id === state.measure)?.label ?? 'Work';
+    rows[1].label = `Median ${measureLabel.toLowerCase()} per $ (monthly)`;
     const table = document.createElement('table');
     table.innerHTML = `
       <thead><tr><th></th><th>${planLabel(state.a)}</th><th>${planLabel(state.b)}</th></tr></thead>
@@ -178,17 +195,24 @@ export function renderVs(): HTMLElement {
     wrap.appendChild(tableScroll);
 
     const taskTitle = document.createElement('h3');
-    taskTitle.textContent = '% of limit used, by task type (median)';
+    taskTitle.textContent = '% of limit used per session, by task type (median)';
     wrap.appendChild(taskTitle);
 
-    const taskTypes = new Set<string>([...sides[0].byTaskType.map((t) => t.taskType), ...sides[1].byTaskType.map((t) => t.taskType)]);
+    const rowKey = (t: { taskType: string; limitWindow: string }) => `${t.taskType}|${t.limitWindow}`;
+    const taskTypes = new Set<string>([...sides[0].byTaskType.map(rowKey), ...sides[1].byTaskType.map(rowKey)]);
+    const taskLabel = (key: string) => {
+      const [tt, w] = key.split('|');
+      const t = TASK_TYPES.find((x) => x.id === tt)?.label ?? tt;
+      const wl = LIMIT_WINDOWS.find((x) => x.id === w)?.label ?? w;
+      return `${t} <span class="muted">· ${wl.toLowerCase()}</span>`;
+    };
     if (taskTypes.size === 0) {
       const p = document.createElement('p');
       p.className = 'muted';
       p.textContent = 'No task-type breakdown yet for either plan.';
       wrap.appendChild(p);
     } else {
-      const findFor = (side: typeof sides[number], tt: string) => side.byTaskType.find((t) => t.taskType === tt);
+      const findFor = (side: typeof sides[number], key: string) => side.byTaskType.find((t) => rowKey(t) === key);
       const taskTable = document.createElement('table');
       taskTable.innerHTML = `
         <thead><tr><th>Task type</th><th>${planLabel(state.a)}</th><th>${planLabel(state.b)}</th></tr></thead>
@@ -197,7 +221,7 @@ export function renderVs(): HTMLElement {
             .map((tt) => {
               const aE = findFor(sides[0], tt);
               const bE = findFor(sides[1], tt);
-              return `<tr><td>${tt}</td><td>${aE ? `${aE.medianLimitPct}% (n=${aE.n})` : '—'}</td><td>${bE ? `${bE.medianLimitPct}% (n=${bE.n})` : '—'}</td></tr>`;
+              return `<tr><td>${taskLabel(tt)}</td><td>${aE ? `${aE.medianLimitPct}% (n=${aE.n})` : '—'}</td><td>${bE ? `${bE.medianLimitPct}% (n=${bE.n})` : '—'}</td></tr>`;
             })
             .join('')}
         </tbody>
@@ -209,6 +233,29 @@ export function renderVs(): HTMLElement {
     }
 
     return wrap;
+  }
+
+  /** The answer in one sentence: which plan gets more of this work per dollar, and by how much. */
+  function verdictLine(result: ReturnType<typeof computeHeadToHead>): HTMLElement {
+    const p = document.createElement('p');
+    p.className = 'leader-answer';
+    const a = result.a.medianWorkPerDollar;
+    const b = result.b.medianWorkPerDollar;
+    const measureLabel = (WORK_MEASURES.find((m) => m.id === state.measure)?.label ?? 'work').replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
+    if (a === null || b === null || a <= 0 || b <= 0) return p;
+    const [winner, loser, hi, lo] = a >= b ? [state.a, state.b, a, b] : [state.b, state.a, b, a];
+    const ratio = hi / lo;
+    const strong = document.createElement('strong');
+    strong.textContent = planLabel(winner);
+    if (ratio < 1.1) {
+      p.append(`Too close to call: both get about the same ${measureLabel} per dollar.`);
+    } else {
+      p.append(
+        strong,
+        ` gets about ${ratio.toLocaleString(undefined, { maximumFractionDigits: 1 })}× the ${measureLabel} per dollar of ${planLabel(loser)}, going by the medians.`,
+      );
+    }
+    return p;
   }
 
   render();

@@ -13,6 +13,10 @@ import { renderHero } from './ui/hero';
 import { renderPrivacy } from './ui/privacy';
 import { currentRoute, onRouteChange, routeHref, type Route } from './ui/router';
 import { renderVs } from './ui/vs';
+import { renderSkill } from './ui/skill';
+import { renderProfiles } from './ui/profiles';
+import { renderLimits } from './ui/limits';
+import { renderMine } from './ui/mine';
 
 const appRoot = document.getElementById('app')!;
 
@@ -33,6 +37,10 @@ const ROUTE_TITLES: Record<Route, string> = {
   about: 'How it works · PlanMeter',
   vs: 'Head to head · PlanMeter',
   privacy: 'Privacy · PlanMeter',
+  skill: 'Agent skill · PlanMeter',
+  profiles: 'Which model for which task · PlanMeter',
+  limits: 'Limit changes · PlanMeter',
+  mine: 'My usage · PlanMeter',
 };
 
 function renderConfigError(message: string): void {
@@ -52,18 +60,25 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
   const header = document.createElement('header');
   header.className = 'site-header';
   header.innerHTML = `
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="container bar">
       <a class="brand" href="${routeHref('compare')}">${LOGO_SVG}<span class="brand-word"><span class="ink">Plan</span><span class="brand-ink">Meter</span></span></a>
       <nav class="main-nav" aria-label="Main">
         <a href="${routeHref('compare')}" data-route="compare">Compare</a>
+        <a href="${routeHref('mine')}" data-route="mine">My usage</a>
         <a href="${routeHref('vs')}" data-route="vs">Head to head</a>
-        <a href="${routeHref('log')}" data-route="log">Log a session</a>
+        <a href="${routeHref('profiles')}" data-route="profiles">Best model</a>
+        <a href="${routeHref('limits')}" data-route="limits">Limit changes</a>
+        <a href="${routeHref('skill')}" data-route="skill">Agent skill</a>
         <a href="${routeHref('about')}" data-route="about">How it works</a>
       </nav>
+      <a class="btn primary nav-cta" href="${routeHref('log')}" data-route="log">Log a session</a>
     </div>
   `;
 
   const main = document.createElement('main');
+  main.id = 'main-content';
+  main.tabIndex = -1;
 
   const footer = document.createElement('footer');
   footer.className = 'site-footer';
@@ -78,13 +93,31 @@ function buildShell(): { header: HTMLElement; main: HTMLElement; footer: HTMLEle
     </div>
   `;
   footer.querySelector('#feedback-link')!.addEventListener('click', () => openFeedbackDialog());
+  // The app routes on the URL hash, so the skip link moves focus itself instead of changing it.
+  header.querySelector('.skip-link')!.addEventListener('click', (e) => {
+    e.preventDefault();
+    main.focus();
+  });
 
   return { header, main, footer };
 }
 
 function markActiveNav(header: HTMLElement, route: Route): void {
   for (const link of Array.from(header.querySelectorAll<HTMLAnchorElement>('[data-route]'))) {
-    link.classList.toggle('active', link.dataset.route === route);
+    const active = link.dataset.route === route;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  // On phones the page links are one row you swipe. Bring the current page's link
+  // into view, so you can see where you are (sideways only, never the page itself).
+  const nav = header.querySelector<HTMLElement>('nav.main-nav');
+  const current = nav?.querySelector<HTMLElement>('a.active');
+  if (nav && current && nav.scrollWidth > nav.clientWidth) {
+    const left = current.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + current.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, left - (nav.clientWidth - current.offsetWidth) / 2);
+    }
   }
 }
 
@@ -98,6 +131,14 @@ function renderRoute(main: HTMLElement, route: Route): void {
     main.appendChild(renderForm());
   } else if (route === 'vs') {
     main.appendChild(renderVs());
+  } else if (route === 'skill') {
+    main.appendChild(renderSkill());
+  } else if (route === 'profiles') {
+    main.appendChild(renderProfiles());
+  } else if (route === 'limits') {
+    main.appendChild(renderLimits());
+  } else if (route === 'mine') {
+    main.appendChild(renderMine());
   } else if (route === 'privacy') {
     main.appendChild(renderPrivacy());
   } else {
@@ -122,10 +163,17 @@ function boot(): void {
   appRoot.appendChild(main);
   appRoot.appendChild(footer);
 
+  let shownRoute: Route | null = null;
   function update(): void {
     const route = currentRoute();
     markActiveNav(header, route);
     renderRoute(main, route);
+    // A new page starts at the top, and screen readers hear that the page changed.
+    if (shownRoute !== null && shownRoute !== route) {
+      window.scrollTo({ top: 0 });
+      main.focus({ preventScroll: true });
+    }
+    shownRoute = route;
   }
 
   onRouteChange(update);

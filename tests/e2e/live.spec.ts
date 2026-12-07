@@ -41,6 +41,8 @@ test.describe('live smoke test (real deployment, real Supabase, no mocking)', ()
     await page.goto('/#/log');
     await page.waitForTimeout(3200);
     await page.locator('#input-plan').selectOption('claude_pro');
+    await page.locator('#input-taskType').selectOption('feature');
+    await page.locator('#input-limitWindow').selectOption('5h');
     await page.locator('#input-model').fill('Sonnet');
     await page.locator('#input-effort').selectOption('medium');
     await page.locator('#input-filesChanged').fill('7');

@@ -1,6 +1,8 @@
-import { EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
-import { insertUsageLog } from '../lib/api';
-import { addMySession } from '../lib/personal-log';
+import { BUG_TYPES, EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, OUTCOMES, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
+import { checkAgentEntry, parseAgentEntry, type EntryCheck } from '../lib/agent-entry';
+import { escapeHtml } from '../lib/safe-dom';
+import { friendlySaveError, insertUsageLog } from '../lib/api';
+import { addMySession, getMySessions } from '../lib/personal-log';
 import {
   isHoneypotTriggered,
   isLocalRateLimited,
@@ -36,15 +38,15 @@ function recordSubmissionTimestamp(nowMs: number): void {
 }
 
 function planOptionsHtml(): string {
-  return PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
+  return '<option value="">Choose a plan</option>' + PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
 }
 
 function taskTypeOptionsHtml(): string {
-  return TASK_TYPES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
+  return '<option value="">Choose a task type</option>' + TASK_TYPES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
 }
 
 function limitWindowOptionsHtml(): string {
-  return LIMIT_WINDOWS.map((w) => `<option value="${w.id}">${w.label}</option>`).join('');
+  return '<option value="">Choose a window</option>' + LIMIT_WINDOWS.map((w) => `<option value="${w.id}">${w.label}</option>`).join('');
 }
 
 function effortOptionsHtml(): string {
@@ -69,8 +71,23 @@ export function renderForm(): HTMLElement {
   section.className = 'container';
 
   section.innerHTML = `
-    <div class="card">
+    <div class="card paste-box">
       <h2>Log a session</h2>
+      <p class="muted">
+        Paste the report your agent printed with the
+        <a href="${routeHref('skill')}">PlanMeter skill</a>. It starts with
+        <code>PLANMETER v1</code>. The form below fills itself in, and the checks show anything to look at
+        before you save.
+      </p>
+      <label for="agent-paste" class="visually-hidden">Agent report</label>
+      <textarea id="agent-paste" spellcheck="false" placeholder="PLANMETER v1&#10;plan: claude_max_20x&#10;price_usd: 200&#10;..."></textarea>
+      <div class="cta-row">
+        <button type="button" class="btn primary" id="agent-paste-btn">Check and fill in</button>
+      </div>
+      <ul class="check-list" id="agent-checks" aria-live="polite"></ul>
+    </div>
+    <div class="card">
+      <h2>Or fill it in by hand</h2>
       <p class="muted">
         Check your plan's usage page, do one focused piece of work, then check again. Log the
         difference.
@@ -101,6 +118,25 @@ export function renderForm(): HTMLElement {
             <label for="input-taskType">Task type</label>
             <select id="input-taskType" name="taskType">${taskTypeOptionsHtml()}</select>
             <p class="error" id="error-taskType" hidden></p>
+          </div>
+        </div>
+
+        <div class="inline-fields">
+          <div class="field" id="field-outcome">
+            <label for="input-outcome">Did it get done? (optional)</label>
+            <select id="input-outcome" name="outcome">
+              <option value="">Not logged</option>
+              ${OUTCOMES.map((o) => `<option value="${o.id}">${o.label}</option>`).join('')}
+            </select>
+            <p class="error" id="error-outcome" hidden></p>
+          </div>
+          <div class="field" id="field-bugType" hidden>
+            <label for="input-bugType">Kind of bug (optional)</label>
+            <select id="input-bugType" name="bugType">
+              <option value="">Not logged</option>
+              ${BUG_TYPES.map((b) => `<option value="${b.id}">${b.label}</option>`).join('')}
+            </select>
+            <p class="error" id="error-bugType" hidden></p>
           </div>
         </div>
 
@@ -191,14 +227,14 @@ export function renderForm(): HTMLElement {
           </div>
         </div>
 
-        <div class="field" id="field-limitOutcome">
-          <label>How long did the limit last?</label>
+        <fieldset class="field" id="field-limitOutcome">
+          <legend>How long did the limit last?</legend>
           <div class="radio-row">
             <label><input type="radio" name="limitOutcome" value="hit" /> I hit the limit after&hellip;</label>
             <label><input type="radio" name="limitOutcome" value="not_hit" /> I didn't hit the limit</label>
           </div>
           <p class="error" id="error-limitOutcome" hidden></p>
-        </div>
+        </fieldset>
         <div class="inline-fields" id="field-timeToLimit" hidden>
           <div class="field" id="field-timeToLimitValue">
             <label for="input-timeToLimitValue">Amount</label>
@@ -250,6 +286,22 @@ export function renderForm(): HTMLElement {
   workDateInput.value = todayLocalDateString();
   workDateInput.max = todayLocalDateString();
 
+  // Start from the plan, task type, window, model and tool of the last session saved in this
+  // browser, so a regular logger only fills in the numbers. A first visit starts blank, so
+  // nobody saves "Claude Pro" by accident.
+  const last = getMySessions()[0]?.entry;
+  if (last) {
+    planSelect.value = last.plan ?? '';
+    if (last.plan === 'other') planOtherInput.value = last.plan_other ?? '';
+    (section.querySelector<HTMLSelectElement>('#input-taskType')!).value = last.task_type ?? '';
+    (section.querySelector<HTMLSelectElement>('#input-limitWindow')!).value = last.limit_window ?? '';
+    (section.querySelector<HTMLInputElement>('#input-model')!).value = last.model ?? '';
+    (section.querySelector<HTMLSelectElement>('#input-effort')!).value = last.effort ?? '';
+    harnessSelect.value = last.harness ?? '';
+    harnessOtherField.hidden = harnessSelect.value !== 'other';
+    (section.querySelector<HTMLInputElement>('#input-harnessOther')!).value = last.harness_other ?? '';
+  }
+
   let priceTouchedByUser = false;
   priceInput.addEventListener('input', () => {
     priceTouchedByUser = true;
@@ -264,9 +316,94 @@ export function renderForm(): HTMLElement {
   }
   planSelect.addEventListener('change', applyPlanDefaults);
   applyPlanDefaults();
+  if (last && last.plan === planSelect.value && last.price_usd != null) {
+    priceInput.value = String(last.price_usd);
+  }
 
   harnessSelect.addEventListener('change', () => {
     harnessOtherField.hidden = harnessSelect.value !== 'other';
+  });
+
+  const taskTypeSelect = section.querySelector<HTMLSelectElement>('#input-taskType')!;
+  const bugTypeField = section.querySelector<HTMLElement>('#field-bugType')!;
+  const syncBugType = () => {
+    bugTypeField.hidden = taskTypeSelect.value !== 'bugfix';
+  };
+  taskTypeSelect.addEventListener('change', syncBugType);
+  syncBugType();
+
+  // Agent report: parse, fill the form, and show the checks.
+  const pasteInput = section.querySelector<HTMLTextAreaElement>('#agent-paste')!;
+  const checksList = section.querySelector<HTMLElement>('#agent-checks')!;
+  function showChecks(checks: EntryCheck[]): void {
+    checksList.innerHTML = checks
+      .map((c) => `<li class="${c.level}"><span class="visually-hidden">${c.level}: </span>${escapeHtml(c.message)}</li>`)
+      .join('');
+  }
+  function setValue(selector: string, value: string): void {
+    const input = section.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector);
+    if (input) input.value = value;
+  }
+  section.querySelector('#agent-paste-btn')!.addEventListener('click', () => {
+    const parsed = parseAgentEntry(pasteInput.value, todayLocalDateString());
+    showChecks(checkAgentEntry(parsed, new Date()));
+    if (!parsed.found) return;
+    // Red marks from an earlier Save belong to the old values, not the ones about to be filled in.
+    clearErrors();
+    const d = parsed.draft;
+    planSelect.value = d.plan;
+    planOtherInput.value = d.planOther;
+    applyPlanDefaults();
+    if (d.priceUsd !== '') {
+      priceInput.value = d.priceUsd;
+      priceTouchedByUser = true;
+    } else {
+      // No price in the report: fall back to the plan's list price, not an earlier paste's.
+      priceTouchedByUser = false;
+      applyPlanDefaults();
+    }
+    taskTypeSelect.value = d.taskType;
+    syncBugType();
+    setValue('#input-outcome', d.outcome ?? '');
+    setValue('#input-bugType', d.bugType ?? '');
+    setValue('#input-model', d.model);
+    setValue('#input-effort', d.effort);
+    harnessSelect.value = d.harness;
+    harnessOtherField.hidden = harnessSelect.value !== 'other';
+    setValue('#input-harnessOther', d.harnessOther);
+    setValue('#input-parallelSessions', d.parallelSessions);
+    setValue('#input-filesChanged', d.filesChanged);
+    setValue('#input-linesChanged', d.linesChanged);
+    setValue('#input-agentHours', d.agentHours);
+    setValue('#input-prs', d.prs);
+    setValue('#input-retriesMinutes', d.retriesMinutes);
+    setValue('#input-limitPct', d.limitPct);
+    setValue('#input-limitWindow', d.limitWindow);
+    if (d.workDate) workDateInput.value = d.workDate;
+    for (const radio of limitOutcomeRadios) radio.checked = radio.value === d.limitOutcome;
+    timeToLimitField.hidden = d.limitOutcome !== 'hit';
+    setValue('#input-timeToLimitValue', d.timeToLimitValue);
+    setValue('#input-timeToLimitUnit', 'hours');
+    noteInput.value = d.note.slice(0, MAX_NOTE_LENGTH);
+    noteCounter.textContent = `${noteInput.value.length} / ${MAX_NOTE_LENGTH}`;
+    // A value the menus don't list leaves that menu blank; say so instead of dropping it quietly.
+    const menus: [string, string, string][] = [
+      ['#input-taskType', d.taskType, 'task type'],
+      ['#input-limitWindow', d.limitWindow, 'limit window'],
+      ['#input-outcome', d.outcome ?? '', 'outcome'],
+      ['#input-effort', d.effort, 'effort'],
+      ['#input-harness', d.harness, 'harness'],
+    ];
+    if (taskTypeSelect.value === 'bugfix') menus.push(['#input-bugType', d.bugType ?? '', 'kind of bug']);
+    const cleared = menus
+      .filter(([sel, value]) => value !== '' && section.querySelector<HTMLSelectElement>(sel)!.value !== value)
+      .map(([, value, name]) => `${name} "${value}"`);
+    if (cleared.length > 0) {
+      setStatus(`Filled in, but these weren't options, so they're blank: ${cleared.join(', ')}. Pick them on the form, then press Save session.`, 'error');
+    } else {
+      setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
+    }
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   for (const radio of limitOutcomeRadios) {
@@ -288,6 +425,17 @@ export function renderForm(): HTMLElement {
     for (const el of Array.from(section.querySelectorAll<HTMLElement>('.field'))) {
       el.classList.remove('has-error');
     }
+    for (const el of Array.from(section.querySelectorAll<HTMLElement>('[aria-invalid]'))) {
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    }
+  }
+
+  /** The inputs a field's error belongs to (the radios, for the limit question). */
+  function inputsFor(key: string): HTMLElement[] {
+    const input = section.querySelector<HTMLElement>(`#input-${key}`);
+    if (input) return [input];
+    return Array.from(section.querySelectorAll<HTMLElement>(`#field-${key} input`));
   }
 
   function showErrors(errors: FieldErrors): void {
@@ -299,7 +447,16 @@ export function renderForm(): HTMLElement {
         errorEl.hidden = false;
       }
       fieldEl?.classList.add('has-error');
+      for (const input of inputsFor(key)) {
+        input.setAttribute('aria-invalid', 'true');
+        if (errorEl && message) input.setAttribute('aria-describedby', errorEl.id);
+      }
     }
+    // Take the user to the first problem, in page order.
+    const first = Array.from(section.querySelectorAll<HTMLElement>('[aria-invalid="true"]')).find(
+      (el) => !el.closest('[hidden]'),
+    );
+    first?.focus();
   }
 
   function setStatus(message: string, kind: 'error' | 'success' | 'info' | '' = ''): void {
@@ -307,7 +464,12 @@ export function renderForm(): HTMLElement {
       statusEl.innerHTML = '';
       return;
     }
-    statusEl.innerHTML = `<div class="status-banner ${kind}">${message}</div>`;
+    // textContent, not innerHTML: server error text must never be read as markup.
+    const banner = document.createElement('div');
+    banner.className = `status-banner ${kind}`;
+    banner.textContent = message;
+    statusEl.innerHTML = '';
+    statusEl.appendChild(banner);
   }
 
   function readDraft(): UsageLogDraft {
@@ -334,12 +496,15 @@ export function renderForm(): HTMLElement {
       timeToLimitValue: (section.querySelector<HTMLInputElement>('#input-timeToLimitValue')!).value,
       timeToLimitUnit: (section.querySelector<HTMLSelectElement>('#input-timeToLimitUnit')!).value as 'hours' | 'days',
       retriesMinutes: (section.querySelector<HTMLInputElement>('#input-retriesMinutes')!).value,
+      outcome: (section.querySelector<HTMLSelectElement>('#input-outcome')!).value,
+      bugType: taskTypeSelect.value === 'bugfix' ? (section.querySelector<HTMLSelectElement>('#input-bugType')!).value : '',
     };
   }
 
   function showSuccessState(): void {
+    section.innerHTML = `<div class="card"></div>`;
     section.querySelector('.card')!.innerHTML = `
-      <h2>Saved</h2>
+      <h2 tabindex="-1">Saved</h2>
       <div class="status-banner success">
         Your session is in. It'll show up in the comparison view right away.
       </div>
@@ -349,9 +514,13 @@ export function renderForm(): HTMLElement {
       </div>
     `;
     section.querySelector('#log-another-btn')!.addEventListener('click', () => {
-      section.innerHTML = '';
-      section.appendChild(renderForm());
+      const next = renderForm();
+      section.replaceWith(next);
+      window.scrollTo({ top: 0 });
+      next.querySelector<HTMLElement>('#agent-paste')?.focus({ preventScroll: true });
     });
+    // The form just vanished; tell screen readers and keyboards where they are now.
+    section.querySelector<HTMLElement>('h2')?.focus();
   }
 
   form.addEventListener('submit', (e) => {
@@ -363,7 +532,7 @@ export function renderForm(): HTMLElement {
     const honeypotValue = honeypotInput.value;
 
     // Bots: pretend success, do nothing else.
-    if (isHoneypotTriggered(honeypotValue) || isSubmittedTooFast(formRenderedAt, submittedAt)) {
+    if (isHoneypotTriggered(honeypotValue)) {
       showSuccessState();
       return;
     }
@@ -380,6 +549,15 @@ export function renderForm(): HTMLElement {
     if (!result.valid || !result.value) {
       showErrors(result.errors);
       setStatus('Please fix the highlighted fields.', 'error');
+      return;
+    }
+
+    // Checked after the fields, so missing details are marked first. A person who
+    // pastes a report and presses Save straight away can beat the 3-second bot check.
+    // Faking success there would drop their session without a word, so say so and
+    // let them press Save again.
+    if (isSubmittedTooFast(formRenderedAt, submittedAt)) {
+      setStatus('That was quick. Check the details, then press Save again.', 'info');
       return;
     }
 
@@ -401,7 +579,7 @@ export function renderForm(): HTMLElement {
       })
       .catch((err) => {
         submitBtn.disabled = false;
-        setStatus(err instanceof Error ? err.message : 'Something went wrong saving your session.', 'error');
+        setStatus(friendlySaveError(err instanceof Error ? err.message : String(err)), 'error');
       });
   });
 

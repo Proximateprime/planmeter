@@ -21,8 +21,10 @@ export const DEFAULT_FILTERS: LogFilters = {
   models: [],
 };
 
-function toDateStr(d: Date): string {
-  return d.toISOString().slice(0, 10);
+/** The local calendar date (what the log form defaults to), as YYYY-MM-DD. */
+function toLocalDateStr(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** Resolves a date-range preset into concrete from/to bounds (YYYY-MM-DD), relative to `now`. */
@@ -30,9 +32,10 @@ export function resolveDateRangePreset(preset: DateRangePreset, now: Date): { fr
   if (preset === 'all') return { from: null, to: null };
   if (preset === 'custom') return { from: null, to: null };
   const days = preset === '7d' ? 7 : preset === '30d' ? 30 : 90;
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  from.setUTCDate(from.getUTCDate() - days);
-  return { from: toDateStr(from), to: toDateStr(now) };
+  // "Last 7 days" = today and the 6 days before it, in the user's own time zone.
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  from.setDate(from.getDate() - (days - 1));
+  return { from: toLocalDateStr(from), to: toLocalDateStr(now) };
 }
 
 export function filterLogs(logs: UsageLog[], filters: LogFilters): UsageLog[] {

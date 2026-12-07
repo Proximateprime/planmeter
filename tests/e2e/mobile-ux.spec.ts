@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mockUsageLogsGet, OUTLIER_ROWS } from './helpers';
 
-const ROUTES = ['/', '/#/log', '/#/vs', '/#/about', '/#/privacy'];
+const ROUTES = ['/', '/#/log', '/#/vs', '/#/about', '/#/privacy', '/#/mine', '/#/skill', '/#/profiles', '/#/limits'];
 
 for (const route of ROUTES) {
   test(`no horizontal overflow at 390x844 on ${route}`, async ({ page }) => {

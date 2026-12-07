@@ -1,10 +1,14 @@
 import {
+  BUG_TYPE_IDS,
   EFFORT_LEVEL_IDS,
+  OUTCOME_IDS,
   HARNESS_IDS,
   LIMIT_WINDOW_IDS,
   PLAN_IDS,
   TASK_TYPE_IDS,
+  type BugType,
   type EffortLevel,
+  type Outcome,
   type Harness,
   type LimitWindow,
   type PlanId,
@@ -37,6 +41,10 @@ export interface UsageLogDraft {
   timeToLimitValue: string;
   timeToLimitUnit: TimeToLimitUnit;
   retriesMinutes: string;
+  /** Optional: done / partial / failed. */
+  outcome?: string;
+  /** Optional: kind of bug, for bugfix sessions. */
+  bugType?: string;
 }
 
 export type FieldErrors = Partial<Record<keyof UsageLogDraft, string>>;
@@ -48,6 +56,16 @@ export interface ValidationResult {
 }
 
 const MIN_WORK_DATE = '2024-01-01';
+/** Matches the time_to_limit_hours check in supabase/migrations/0002_details.sql. */
+const MAX_TIME_TO_LIMIT_HOURS = 2000;
+
+/** True for a real calendar date written YYYY-MM-DD (rejects 2025-02-30 and 2025-13-01). */
+export function isRealDate(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const [y, m, d] = raw.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
 
 /** Today's date (UTC) as YYYY-MM-DD, the max allowed work_date per the DB check (today + 1). */
 export function maxAllowedWorkDate(now: Date): string {
@@ -141,12 +159,17 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     errors.limitPct = 'Enter the % of your limit used.';
   } else if (limitPct <= 0 || limitPct > 100) {
     errors.limitPct = 'Must be greater than 0 and at most 100.';
+  } else if (limitPct < 0.01) {
+    // The database keeps two decimals, so anything smaller is saved as 0 and refused.
+    errors.limitPct = 'The smallest amount you can log is 0.01%.';
   }
 
   // work date
   const maxDate = maxAllowedWorkDate(now);
   if (draft.workDate.trim() === '') {
     errors.workDate = 'Choose a date.';
+  } else if (!isRealDate(draft.workDate)) {
+    errors.workDate = 'Use a real date, written YYYY-MM-DD.';
   } else if (draft.workDate < MIN_WORK_DATE) {
     errors.workDate = `Date must be on or after ${MIN_WORK_DATE}.`;
   } else if (draft.workDate > maxDate) {
@@ -201,8 +224,9 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     const amount = parseOptionalNumber(draft.timeToLimitValue);
     if (amount === undefined || amount === null) {
       errors.timeToLimitValue = 'Enter how long it took.';
-    } else if (amount <= 0 || amount > (draft.timeToLimitUnit === 'days' ? 90 : 2000)) {
-      errors.timeToLimitValue = 'That number looks off.';
+    } else if (amount <= 0 || timeToLimitHours(amount, draft.timeToLimitUnit) > MAX_TIME_TO_LIMIT_HOURS) {
+      errors.timeToLimitValue =
+        draft.timeToLimitUnit === 'days' ? 'Enter from 0 to 83.3 days.' : 'Enter from 0 to 2000 hours.';
     } else {
       timeToLimitHoursValue = timeToLimitHours(amount, draft.timeToLimitUnit);
     }
@@ -214,6 +238,16 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     errors.retriesMinutes = 'Enter a whole number of minutes.';
   } else if (retriesMinutes !== null && (retriesMinutes < 0 || retriesMinutes > 600 || !Number.isInteger(retriesMinutes))) {
     errors.retriesMinutes = 'Retry/fix-up minutes must be a whole number from 0 to 600.';
+  }
+
+  // outcome + bug type (optional; from the agent skill or the form)
+  const outcomeTrimmed = (draft.outcome ?? '').trim();
+  if (outcomeTrimmed !== '' && !OUTCOME_IDS.includes(outcomeTrimmed as Outcome)) {
+    errors.outcome = 'Choose done, partial or failed.';
+  }
+  const bugTypeTrimmed = (draft.bugType ?? '').trim();
+  if (bugTypeTrimmed !== '' && !BUG_TYPE_IDS.includes(bugTypeTrimmed as BugType)) {
+    errors.bugType = 'Choose a listed bug type.';
   }
 
   const valid = Object.keys(errors).length === 0;
@@ -242,6 +276,9 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     hit_limit: hitLimit,
     time_to_limit_hours: timeToLimitHoursValue,
     retries_minutes: retriesMinutes ?? null,
+    // Only sent when set, so a plain form entry still saves before 0004 is applied.
+    ...(outcomeTrimmed !== '' ? { outcome: outcomeTrimmed as Outcome } : {}),
+    ...(bugTypeTrimmed !== '' ? { bug_type: bugTypeTrimmed as BugType } : {}),
   };
 
   return { valid: true, errors: {}, value };
