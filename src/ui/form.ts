@@ -60,6 +60,9 @@ function harnessOptionsHtml(): string {
     .join('')}<option value="other">Other</option>`;
 }
 
+/** How long Save waits for the database before handing the button back. */
+export const SAVE_GIVE_UP_MS = 45000;
+
 export function renderForm(): HTMLElement {
   const formRenderedAt = Date.now();
   const section = document.createElement('section');
@@ -259,6 +262,7 @@ export function renderForm(): HTMLElement {
           <input type="text" id="input-website" tabindex="-1" autocomplete="off" />
         </div>
 
+        <div id="save-status" role="status" aria-live="polite"></div>
         <button type="submit" class="btn primary" id="submit-btn">Save session</button>
       </form>
     </div>
@@ -266,6 +270,8 @@ export function renderForm(): HTMLElement {
 
   const form = section.querySelector<HTMLFormElement>('#usage-form')!;
   const statusEl = section.querySelector<HTMLElement>('#form-status')!;
+  // Messages after pressing Save go beside the button, where the person is looking.
+  const saveStatusEl = section.querySelector<HTMLElement>('#save-status')!;
   const planSelect = section.querySelector<HTMLSelectElement>('#input-plan')!;
   const planOtherField = section.querySelector<HTMLElement>('#field-planOther')!;
   const planOtherInput = section.querySelector<HTMLInputElement>('#input-planOther')!;
@@ -416,7 +422,16 @@ export function renderForm(): HTMLElement {
       if (blankedNumbers.length > 0) parts.push(`these weren't plain numbers, so they're blank: ${blankedNumbers.join(', ')}`);
       setStatus(`Filled in, but ${parts.join('; and ')}. Fill them in on the form, then press Save session.`, 'error');
     } else {
-      setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
+      // Run the Save checks now, so a missing price or date shows on the form straight away
+      // instead of after the person presses Save.
+      const errors = validateUsageLogDraft(readDraft(), new Date()).errors;
+      const n = Object.keys(errors).length;
+      if (n > 0) {
+        showErrors(errors);
+        setStatus(`Filled in, but ${n === 1 ? '1 field needs' : `${n} fields need`} fixing before you can save. ${n === 1 ? "It's" : "They're"} marked in red below.`, 'error');
+      } else {
+        setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
+      }
     }
     // Bring the result into view and move focus there too, so Tab carries on into the
     // filled form rather than jumping back up to the paste box.
@@ -493,17 +508,22 @@ export function renderForm(): HTMLElement {
     first?.focus();
   }
 
-  function setStatus(message: string, kind: 'error' | 'success' | 'info' | '' = ''): void {
+  function setStatus(message: string, kind: 'error' | 'success' | 'info' | '' = '', target: HTMLElement = statusEl): void {
     if (!message) {
-      statusEl.innerHTML = '';
+      target.innerHTML = '';
       return;
     }
     // textContent, not innerHTML: server error text must never be read as markup.
     const banner = document.createElement('div');
     banner.className = `status-banner ${kind}`;
     banner.textContent = message;
-    statusEl.innerHTML = '';
-    statusEl.appendChild(banner);
+    target.innerHTML = '';
+    target.appendChild(banner);
+  }
+
+  function setSaveStatus(message: string, kind: 'error' | 'success' | 'info' | '' = ''): void {
+    setStatus(message, kind, saveStatusEl);
+    if (message) saveStatusEl.scrollIntoView?.({ block: 'nearest' });
   }
 
   function readDraft(): UsageLogDraft {
@@ -564,6 +584,7 @@ export function renderForm(): HTMLElement {
     e.preventDefault();
     clearErrors();
     setStatus('');
+    setSaveStatus('');
 
     const submittedAt = Date.now();
     const honeypotValue = honeypotInput.value;
@@ -575,7 +596,7 @@ export function renderForm(): HTMLElement {
     }
 
     if (isLocalRateLimited(readSubmissionTimestamps(), submittedAt)) {
-      setStatus(
+      setSaveStatus(
         "You've logged the maximum of 5 entries per hour from this browser. Please try again later.",
         'info',
       );
@@ -585,7 +606,7 @@ export function renderForm(): HTMLElement {
     const result = validateUsageLogDraft(readDraft(), new Date());
     if (!result.valid || !result.value) {
       showErrors(result.errors);
-      setStatus('Please fix the highlighted fields.', 'error');
+      setStatus('Please fix the highlighted fields.', 'error', saveStatusEl); // no scroll: focus is on the first problem
       return;
     }
 
@@ -594,20 +615,32 @@ export function renderForm(): HTMLElement {
     // Faking success there would drop their session without a word, so say so and
     // let them press Save again.
     if (isSubmittedTooFast(formRenderedAt, submittedAt)) {
-      setStatus('That was quick. Check the details, then press Save again.', 'info');
+      setSaveStatus('That was quick. Check the details, then press Save again.', 'info');
       return;
     }
 
     submitBtn.disabled = true;
-    setStatus('Saving…', 'info');
+    setSaveStatus('Saving…', 'info');
     // Say so when the database is slow, rather than leaving "Saving…" up with no word. Save stays
     // off until it answers, because pressing it again could save the session twice.
     const slowTimer = setTimeout(() => {
-      setStatus('Still saving. The database is slow to answer; this page will update when it does.', 'info');
+      setSaveStatus('Still saving. The database is slow to answer; this page will update when it does.', 'info');
     }, 15000);
+    // On a dropped connection the request can hang for good. Give Save back after a while,
+    // with a warning, rather than leaving the person stuck with a reload as the only way out.
+    const giveUpTimer = setTimeout(() => {
+      submitBtn.disabled = false;
+      setSaveStatus(
+        "Couldn't confirm the save: no answer from the database. Check the Compare page for your session before pressing Save again, so it isn't logged twice.",
+        'error',
+      );
+    }, SAVE_GIVE_UP_MS);
 
     insertUsageLog(result.value)
-      .finally(() => clearTimeout(slowTimer))
+      .finally(() => {
+        clearTimeout(slowTimer);
+        clearTimeout(giveUpTimer);
+      })
       .then((res) => {
         submitBtn.disabled = false;
         if (res.ok) {
@@ -615,14 +648,14 @@ export function renderForm(): HTMLElement {
           const keptHere = result.value ? addMySession(res.id ?? `local-${submittedAt}`, result.value, submittedAt) : false;
           showSuccessState(keptHere);
         } else if (res.rateLimited) {
-          setStatus(res.errorMessage ?? 'Rate limited.', 'info');
+          setSaveStatus(res.errorMessage ?? 'Rate limited.', 'info');
         } else {
-          setStatus(res.errorMessage ?? 'Something went wrong saving your session. Please try again.', 'error');
+          setSaveStatus(res.errorMessage ?? 'Something went wrong saving your session. Please try again.', 'error');
         }
       })
       .catch((err) => {
         submitBtn.disabled = false;
-        setStatus(friendlySaveError(err instanceof Error ? err.message : String(err)), 'error');
+        setSaveStatus(friendlySaveError(err instanceof Error ? err.message : String(err)), 'error');
       });
   });
 

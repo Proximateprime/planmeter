@@ -495,6 +495,15 @@ tbody tr:hover {
   position: sticky;
   top: 0;
   z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+
+.example-hide {
+  font-weight: 600;
 }
 
 /* While the example banner sticks to the top, keep jumped-to content and the
@@ -1294,4 +1303,13 @@ main:focus {
 .link-btn[aria-pressed='true'] {
   font-weight: 600;
   text-decoration: none;
+}
+
+/* iPhones zoom the page when a field under 16px gets focus, and don't zoom back. */
+@media (max-width: 860px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

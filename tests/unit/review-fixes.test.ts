@@ -208,6 +208,9 @@ describe('small fixes', () => {
   it('turns database errors into plain sentences', () => {
     expect(friendlySaveError('new row for relation "usage_logs" violates check constraint "x"')).toMatch(/outside what PlanMeter accepts/);
     expect(friendlySaveError('TypeError: Failed to fetch')).toMatch(/Check your connection/);
+    expect(
+      friendlySaveError('new row for relation "usage_logs" violates check constraint "usage_logs_time_to_limit_within_window"'),
+    ).toMatch(/longer than the limit window/);
   });
 
   it('spots a database without the outcome columns yet', () => {

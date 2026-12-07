@@ -28,6 +28,7 @@ import { renderBarChart } from './chart';
 import { renderChipGroup } from './chips';
 import { currentRouteQuery, replaceRouteQuery, routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
+import { exampleBanner } from './data-loader';
 import { formatShortDate, todayLocalDateString } from '../lib/local-date';
 import { modelKey } from '../lib/model-key';
 
@@ -916,10 +917,7 @@ export function renderCompare(): HTMLElement {
     section.innerHTML = '';
 
     if (state.showExample) {
-      const banner = document.createElement('div');
-      banner.className = 'example-banner sticky-banner';
-      banner.textContent = 'Example data. These numbers are made up.';
-      section.appendChild(banner);
+      section.appendChild(exampleBanner(() => setState({ showExample: false, page: 1 })));
     }
 
     // Filters sit in a side column on wide screens so the results are visible straight away.

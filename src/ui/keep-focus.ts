@@ -35,17 +35,33 @@ function usable(el: HTMLElement): boolean {
 /** Rows that scroll sideways (chip rows on phones, wide tables, charts). */
 const SIDE_SCROLLERS = '.chip-group, .table-scroll, .chart';
 
+/** Each sideways scroller with a key that survives a rebuild: its label or id, else its kind and place. */
+function scrollerKeys(container: HTMLElement): [string, HTMLElement][] {
+  const seen = new Map<string, number>();
+  return Array.from(container.querySelectorAll<HTMLElement>(SIDE_SCROLLERS)).map((el) => {
+    const name = el.getAttribute('aria-label') || el.id || el.closest<HTMLElement>('[id]')?.id || '';
+    const base = `${el.classList[0] ?? ''}|${name}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return [`${base}|${n}`, el];
+  });
+}
+
 export function rebuildKeepingFocus(container: HTMLElement, rebuild: () => void): void {
   const active = document.activeElement as HTMLElement | null;
   const hadFocus = !!active && active !== container && container.contains(active);
   const key = hadFocus ? keyFor(active!) : null;
   // A rebuild resets every sideways scroll to the start, so a chip someone just
-  // tapped near the end of its row would slide out of sight. Put them back.
-  const scrolled = Array.from(container.querySelectorAll<HTMLElement>(SIDE_SCROLLERS)).map((el) => el.scrollLeft);
+  // tapped near the end of its row would slide out of sight. Put them back, matching
+  // each row by its name rather than its position, since rows come and go.
+  const scrolled = new Map<string, number>();
+  for (const [k, el] of scrollerKeys(container)) if (el.scrollLeft > 0) scrolled.set(k, el.scrollLeft);
   rebuild();
-  if (scrolled.some((x) => x > 0)) {
-    const now = Array.from(container.querySelectorAll<HTMLElement>(SIDE_SCROLLERS));
-    if (now.length === scrolled.length) now.forEach((el, i) => (el.scrollLeft = scrolled[i]));
+  if (scrolled.size > 0) {
+    for (const [k, el] of scrollerKeys(container)) {
+      const left = scrolled.get(k);
+      if (left !== undefined) el.scrollLeft = left;
+    }
   }
   if (!hadFocus) return;
   const now = document.activeElement as HTMLElement | null;
@@ -53,6 +69,8 @@ export function rebuildKeepingFocus(container: HTMLElement, rebuild: () => void)
   const next = key ? find(container, key) : null;
   if (next && usable(next)) {
     next.focus({ preventScroll: true });
+    // Only nudges a scroller (or the page) when the control is out of sight.
+    next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     return;
   }
   // The control is gone or now disabled (Next on the last page, a Retry that started

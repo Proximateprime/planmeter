@@ -188,11 +188,11 @@ export function parseMySessionsImport(text: string, existing: MySession[]): Impo
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { sessions: [], skipped: 0, error: "That file isn't a PlanMeter export." };
+    return { sessions: [], skipped: 0, error: "That file isn't a PlanMeter export. Load the .json file from Download my sessions; the spreadsheet (CSV) can't be loaded back." };
   }
   const obj = parsed as { format?: unknown; sessions?: unknown };
   if (!obj || obj.format !== MY_SESSIONS_EXPORT_FORMAT || !Array.isArray(obj.sessions)) {
-    return { sessions: [], skipped: 0, error: "That file isn't a PlanMeter export." };
+    return { sessions: [], skipped: 0, error: "That file isn't a PlanMeter export. Load the .json file from Download my sessions; the spreadsheet (CSV) can't be loaded back." };
   }
   const have = new Set(existing.map((s) => s.id));
   const sessions: MySession[] = [];

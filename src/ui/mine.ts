@@ -14,6 +14,7 @@ import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows'
 import { escapeHtml } from '../lib/safe-dom';
 import { routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
+import { exampleBanner } from './data-loader';
 import { todayLocalDateString, formatShortDate } from '../lib/local-date';
 
 const STORAGE_FAILED = "This browser wouldn't save the change. Its storage may be full or turned off (private browsing does this in some browsers).";
@@ -90,10 +91,13 @@ export function renderMine(): HTMLElement {
     const list = sessions();
 
     if (showExample) {
-      const banner = document.createElement('div');
-      banner.className = 'example-banner sticky-banner';
-      banner.textContent = 'Example data. These numbers are made up.';
-      section.appendChild(banner);
+      section.appendChild(
+        exampleBanner(() => {
+          showExample = false;
+          notice = null;
+          render();
+        }),
+      );
     }
 
     const intro = document.createElement('div');
@@ -110,7 +114,7 @@ export function renderMine(): HTMLElement {
         <button type="button" class="btn" id="mine-export" ${list.length === 0 || showExample ? 'disabled' : ''}>Download my sessions</button>
         <button type="button" class="btn" id="mine-csv" ${list.length === 0 || showExample ? 'disabled' : ''}>Spreadsheet (CSV)</button>
         <input type="file" id="mine-import-file" accept="application/json,.json" class="visually-hidden" />
-        <label class="btn" for="mine-import-file">Load a saved file</label>
+        <label class="btn" for="mine-import-file">Load a saved .json file</label>
       </div>
       <div class="checkbox-row">
         <input type="checkbox" id="mine-example" ${showExample ? 'checked' : ''} />

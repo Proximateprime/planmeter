@@ -8,7 +8,7 @@ import type { UsageLog } from '../lib/types';
 import { computeHeadToHead } from '../lib/vs-stats';
 import { parseVsState, serializeVsState } from '../lib/url-state';
 import { currentRouteQuery, replaceRouteQuery } from './router';
-import { errorCard, fetchLogsWithTimeout, loadingCard, noSessionsCard } from './data-loader';
+import { errorCard, exampleBanner, fetchLogsWithTimeout, loadingCard, noSessionsCard } from './data-loader';
 import { rebuildKeepingFocus } from './keep-focus';
 
 /** "Other" lumps every unlisted plan together, so it can't stand for one plan here. */
@@ -88,10 +88,7 @@ export function renderVs(): HTMLElement {
     section.appendChild(intro);
 
     if (state.showExample) {
-      const banner = document.createElement('div');
-      banner.className = 'example-banner sticky-banner';
-      banner.textContent = 'Example data. These numbers are made up.';
-      section.insertBefore(banner, intro);
+      section.insertBefore(exampleBanner(() => setState({ showExample: false })), intro);
     }
 
     const picker = document.createElement('div');

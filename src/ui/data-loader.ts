@@ -60,10 +60,21 @@ export function errorCard(error: string, retry: () => void): HTMLElement {
   return card;
 }
 
-export function exampleBanner(): HTMLElement {
+/**
+ * The sticky "this is made up" banner. It carries its own off switch, because on phones the
+ * page's example checkbox can be folded away or far above.
+ */
+export function exampleBanner(onHide: () => void): HTMLElement {
   const banner = document.createElement('div');
   banner.className = 'example-banner sticky-banner';
-  banner.textContent = 'Example data. These numbers are made up.';
+  const text = document.createElement('span');
+  text.textContent = 'Example data. These numbers are made up.';
+  const hide = document.createElement('button');
+  hide.type = 'button';
+  hide.className = 'btn btn-small example-hide';
+  hide.textContent = 'Hide example data';
+  hide.addEventListener('click', onHide);
+  banner.append(text, hide);
   return banner;
 }
 
