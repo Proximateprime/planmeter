@@ -33,6 +33,8 @@ import { formatShortDate, todayLocalDateString } from '../lib/local-date';
 import { modelKey } from '../lib/model-key';
 
 const PAGE_SIZE = 25;
+/** Enough example rows that most plans pass the sample minimum, so the demo names a leader. */
+const EXAMPLE_ROWS = 300;
 const LOAD_TIMEOUT_MS = 10000;
 const LOCAL_STATE_KEY = 'planmeter_compare_state_v1';
 
@@ -184,10 +186,12 @@ export function renderCompare(): HTMLElement {
   startLoad();
 
   function sourceLogs(): UsageLog[] {
-    let logs = state.showExample ? generateExampleData() : state.logs ?? [];
+    let logs = state.showExample ? generateExampleData(EXAMPLE_ROWS) : state.logs ?? [];
     if (state.myPlansOnly) {
-      const myPlans = new Set(getMySessions().map((s) => s.entry.plan));
-      logs = logs.filter((l) => myPlans.has(l.plan));
+      const mine = getMySessions().map((s) => s.entry);
+      const myPlans = new Set(mine.filter((e) => e.plan !== 'other').map((e) => e.plan));
+      const myOtherNames = new Set(mine.filter((e) => e.plan === 'other').map((e) => (e.plan_other ?? '').trim().toLowerCase()));
+      logs = logs.filter((l) => (l.plan === 'other' ? myOtherNames.has((l.plan_other ?? '').trim().toLowerCase()) : myPlans.has(l.plan)));
     }
     return logs;
   }
@@ -222,7 +226,7 @@ export function renderCompare(): HTMLElement {
   }
 
   function distinctModels(): string[] {
-    const logs = state.showExample ? generateExampleData() : state.logs ?? [];
+    const logs = state.showExample ? generateExampleData(EXAMPLE_ROWS) : state.logs ?? [];
     // One chip per model, however it was spelled ("Sonnet 4.5" and "claude-sonnet-4-5" are the
     // same model), plus any model already selected, so a filter from a shared link can
     // always be cleared.
@@ -367,7 +371,7 @@ export function renderCompare(): HTMLElement {
     const measureField = document.createElement('div');
     measureField.className = 'field';
     measureField.innerHTML = `
-      <label for="filter-measure">Rank by</label>
+      <label for="filter-measure">Work measure</label>
       <select id="filter-measure">
         ${WORK_MEASURES.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}
       </select>
@@ -377,10 +381,10 @@ export function renderCompare(): HTMLElement {
     const basisField = document.createElement('div');
     basisField.className = 'field';
     basisField.innerHTML = `
-      <label for="filter-basis">Compare by</label>
+      <label for="filter-basis">Divide by</label>
       <select id="filter-basis">
-        <option value="perDollar">Work per $ (monthly)</option>
-        <option value="perPctLimit">Work per 1% of the limit</option>
+        <option value="perDollar">Plan price ($ per month)</option>
+        <option value="perPctLimit">1% of a month's limit</option>
       </select>
     `;
     panel.appendChild(basisField);
@@ -556,7 +560,7 @@ export function renderCompare(): HTMLElement {
   function renderNoMatchState(): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'card empty-state';
-    const total = (state.showExample ? generateExampleData() : state.logs ?? []).length;
+    const total = (state.showExample ? generateExampleData(EXAMPLE_ROWS) : state.logs ?? []).length;
     const why =
       state.myPlansOnly && getMySessions().length === 0
         ? "\"My plans only\" uses the plans of sessions saved in this browser, and none are saved yet."
@@ -893,7 +897,7 @@ export function renderCompare(): HTMLElement {
       .slice(0, 3)
       .map(
         (s) =>
-          `<li>${escapeHtml(formatShortDate(s.entry.work_date))} · ${escapeHtml(planLabel(s.entry.plan))} · ${escapeHtml(
+          `<li>${escapeHtml(formatShortDate(s.entry.work_date))} · ${escapeHtml(s.entry.plan === 'other' && s.entry.plan_other ? s.entry.plan_other : planLabel(s.entry.plan))} · ${escapeHtml(
             TASK_TYPES.find((t) => t.id === s.entry.task_type)?.label ?? s.entry.task_type,
           )} · ${formatLimitPct(s.entry.limit_pct)}</li>`,
       )

@@ -15,6 +15,7 @@ export function formatTimeToLimit(hours: number | null): string {
     const r = Math.round(n * 10) / 10;
     return r % 1 === 0 ? String(r) : r.toFixed(1);
   };
+  if (hours > 0 && hours < 0.1) return `${Math.max(1, Math.round(hours * 60))}m`;
   // Round first, so 23.96 hours reads "1d" rather than "24.0h".
   if (Math.round(hours * 10) / 10 >= 24) return `${oneDecimal(hours / 24)}d`;
   return `${oneDecimal(hours)}h`;
