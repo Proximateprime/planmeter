@@ -132,3 +132,10 @@ Allowed values:
 
 Then tell the user, in one line: "Paste this into https://planmeter.netlify.app/#/log, check it,
 and press Save to add it to the leaderboard."
+
+If you can URL-encode reliably, also print a one-click link that fills the form for them: the
+same keys and values as a query string after `https://planmeter.netlify.app/#/log?`, each value
+URL-encoded (spaces as `%20`), for example
+`https://planmeter.netlify.app/#/log?plan=claude_max_20x&price_usd=200&task_type=feature&files_changed=12&limit_pct=18&limit_window=5h&work_date=2026-12-06`.
+Opening it only fills the form; nothing is saved until the user presses Save. If you can't encode
+it cleanly, skip the link: the block is enough.

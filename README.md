@@ -21,6 +21,10 @@ heading, a markdown table, a JSON object, common other key names (`Price`, `Task
 `Date`) and slash dates whose month is clear all read. Model names are grouped however they're
 spelled, so "Sonnet 4.5", "Claude Sonnet 4.5" and "claude-sonnet-4-5" count as one model.
 
+The agent can also print a link, `/#/log?plan=...&task_type=...`, with the same keys as a query
+string. Opening it fills the form through the same checks as a paste and then clears the address
+bar; nothing saves until Save is pressed.
+
 The dashboard then does the rest:
 
 - **Best model per task** (`/#/profiles`): from sessions that report an outcome, which model gets

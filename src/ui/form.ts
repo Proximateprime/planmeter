@@ -1,5 +1,5 @@
 import { BUG_TYPES, EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, OUTCOMES, PLAN_BY_ID, PLANS, TASK_TYPES } from '../config/plans';
-import { checkAgentEntry, parseAgentEntry, type EntryCheck } from '../lib/agent-entry';
+import { checkAgentEntry, parseAgentEntry, reportFromQuery, type EntryCheck } from '../lib/agent-entry';
 import { escapeHtml } from '../lib/safe-dom';
 import { friendlySaveError, insertUsageLog } from '../lib/api';
 import { addMySession, getMySessions } from '../lib/personal-log';
@@ -11,7 +11,7 @@ import {
   type FieldErrors,
   type UsageLogDraft,
 } from '../lib/validate';
-import { routeHref } from './router';
+import { currentRouteQuery, replaceRouteQuery, routeHref } from './router';
 import { todayLocalDateString } from '../lib/local-date';
 
 const THROTTLE_STORAGE_KEY = 'planmeter_submission_timestamps_v1';
@@ -448,6 +448,17 @@ export function renderForm(): HTMLElement {
       if (parseAgentEntry(pasteInput.value, todayLocalDateString()).found) fillFromReport();
     }, 0);
   });
+
+  // A report sent as a link (the skill can print one) fills the form as if pasted. The
+  // link is then taken out of the address bar, so a reload doesn't undo the person's edits.
+  const fromLink = reportFromQuery(currentRouteQuery());
+  if (fromLink) {
+    pasteInput.value = fromLink;
+    setTimeout(() => {
+      fillFromReport();
+      replaceRouteQuery(new URLSearchParams(), 'log');
+    }, 0);
+  }
 
   for (const radio of limitOutcomeRadios) {
     radio.addEventListener('change', () => {

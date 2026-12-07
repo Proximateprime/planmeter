@@ -610,3 +610,21 @@ export function formatAgentEntry(row: UsageLogInsert): string {
   add('note', row.note);
   return out.join('\n');
 }
+
+/**
+ * A report sent as a link (`#/log?plan=claude_pro&task_type=feature&...`), turned back into
+ * a PLANMETER block so it goes through exactly the same checks as a pasted one. Returns null
+ * when the link carries no report. Unknown keys are left out.
+ */
+export function reportFromQuery(params: URLSearchParams): string | null {
+  const lines: string[] = [];
+  for (const [rawKey, rawValue] of params) {
+    const key = alias(KEY_ALIASES, rawKey.trim().toLowerCase());
+    if (!KNOWN_KEYS.has(key)) continue;
+    const value = rawValue.replace(/[\r\n]+/g, ' ').trim();
+    if (value === '') continue;
+    lines.push(`${key}: ${value}`);
+  }
+  if (!lines.some((l) => l.startsWith('plan: '))) return null;
+  return [AGENT_ENTRY_HEADER, ...lines].join('\n');
+}
