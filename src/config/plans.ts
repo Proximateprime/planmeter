@@ -45,9 +45,11 @@ export const PLANS: PlanInfo[] = [
 
 export const PLAN_IDS = PLANS.map((p) => p.id) as PlanId[];
 
-export const PLAN_BY_ID: Record<PlanId, PlanInfo> = Object.fromEntries(
-  PLANS.map((p) => [p.id, p]),
-) as Record<PlanId, PlanInfo>;
+// No prototype, so a pasted "constructor" or "toString" isn't mistaken for a plan.
+export const PLAN_BY_ID: Record<PlanId, PlanInfo> = Object.assign(
+  Object.create(null) as Record<PlanId, PlanInfo>,
+  Object.fromEntries(PLANS.map((p) => [p.id, p])),
+);
 
 export function planLabel(id: PlanId): string {
   return PLAN_BY_ID[id]?.label ?? id;

@@ -130,4 +130,10 @@ describe('round trip and the skill file', () => {
     expect(resolvePlan('chatgpt pro')).toBe('chatgpt_pro');
     expect(resolvePlan('nope')).toBeNull();
   });
+
+  it("doesn't take built-in object names for plans", () => {
+    expect(resolvePlan('constructor')).toBeNull();
+    expect(resolvePlan('toString')).toBeNull();
+    expect(resolvePlan('__proto__')).toBeNull();
+  });
 });

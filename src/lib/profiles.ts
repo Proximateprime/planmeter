@@ -48,7 +48,7 @@ export interface TaskProfile {
 
 /** Entries usable for profiles: they name a model and report an outcome. */
 export function profileEntries(logs: UsageLog[]): UsageLog[] {
-  return logs.filter((l) => l.model && l.model.trim() !== '' && l.outcome && l.outcome in OUTCOME_SCORE);
+  return logs.filter((l) => l.model && l.model.trim() !== '' && l.outcome && Object.prototype.hasOwnProperty.call(OUTCOME_SCORE, l.outcome));
 }
 
 export function computeTaskProfiles(logs: UsageLog[], splitBugTypes = true): TaskProfile[] {

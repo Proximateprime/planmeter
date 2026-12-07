@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPickerExport, computeTaskProfiles } from '../../src/lib/profiles';
+import { buildPickerExport, computeTaskProfiles, profileEntries } from '../../src/lib/profiles';
 import type { UsageLog } from '../../src/lib/types';
 
 function log(over: Partial<UsageLog>): UsageLog {
@@ -79,5 +79,12 @@ describe('computeTaskProfiles', () => {
     expect(doc.schema).toBe('planmeter.profiles.v1');
     expect(doc.tasks[0]).toMatchObject({ task_type: 'bugfix', bug_type: 'auth', recommended_model: 'Opus 5.5' });
     expect(doc.tasks[0].candidates[1]).toMatchObject({ model: 'grok 4', success_rate: 0, failed: 3 });
+  });
+});
+
+describe('profileEntries', () => {
+  it('ignores an outcome that only matches a built-in object name', () => {
+    const odd = log({ outcome: 'toString' as UsageLog['outcome'] });
+    expect(profileEntries([odd, log({})])).toHaveLength(1);
   });
 });
