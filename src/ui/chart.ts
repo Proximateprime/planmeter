@@ -1,4 +1,5 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const MAX_LABEL_CHARS = 24;
 
 export interface BarDatum {
   label: string;
@@ -48,7 +49,9 @@ export function renderBarChart(data: BarDatum[], valueFormatter: (v: number) => 
       'font-size': '12',
       fill: 'currentColor',
     });
-    label.textContent = d.label + (d.lowSample ? ' *' : '');
+    // Long names (a custom plan name can be 60 characters) would run off the left edge.
+    const shortLabel = d.label.length > MAX_LABEL_CHARS ? `${d.label.slice(0, MAX_LABEL_CHARS - 1)}…` : d.label;
+    label.textContent = shortLabel + (d.lowSample ? ' *' : '');
     svg.appendChild(label);
 
     const bar = svgEl('rect', {
