@@ -26,13 +26,33 @@ function find(container: HTMLElement, key: FocusKey): HTMLElement | null {
   return null;
 }
 
+const FOCUSABLE = 'button, a[href], input, select, textarea';
+
+function usable(el: HTMLElement): boolean {
+  return !(el as HTMLButtonElement).disabled && !el.closest('[hidden]');
+}
+
 export function rebuildKeepingFocus(container: HTMLElement, rebuild: () => void): void {
   const active = document.activeElement as HTMLElement | null;
-  const key = active && active !== container && container.contains(active) ? keyFor(active) : null;
+  const hadFocus = !!active && active !== container && container.contains(active);
+  const key = hadFocus ? keyFor(active!) : null;
   rebuild();
-  if (!key) return;
-  const next = find(container, key);
-  if (next && next !== document.activeElement && !(next as HTMLButtonElement).disabled && !next.closest('[hidden]')) {
+  if (!hadFocus) return;
+  const now = document.activeElement as HTMLElement | null;
+  if (now && now !== container && container.contains(now)) return; // focus survived the rebuild
+  const next = key ? find(container, key) : null;
+  if (next && usable(next)) {
     next.focus({ preventScroll: true });
+    return;
   }
+  // The control is gone or now disabled (Next on the last page, a Retry that started
+  // loading): use a control beside it, or else the section's heading, so focus doesn't
+  // fall back to the top of the page.
+  const sibling = next?.parentElement
+    ? Array.from(next.parentElement.querySelectorAll<HTMLElement>(FOCUSABLE)).find((el) => el !== next && usable(el))
+    : undefined;
+  const target = sibling ?? container.querySelector<HTMLElement>('h1, h2, h3');
+  if (!target) return;
+  if (!target.matches(FOCUSABLE) && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
 }

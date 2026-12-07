@@ -104,8 +104,8 @@ export function renderForm(): HTMLElement {
         <div class="inline-fields">
           <div class="field" id="field-priceUsd">
             <label for="input-priceUsd">Price / month (USD)</label>
-            <input type="number" id="input-priceUsd" name="priceUsd" min="0" max="2000" step="0.01" />
-            <p class="hint">Filled in with the plan's list price. Change it if you pay something different.</p>
+            <input type="number" id="input-priceUsd" name="priceUsd" min="0" max="2000" step="0.01" aria-describedby="hint-priceUsd" />
+            <p class="hint" id="hint-priceUsd">Filled in with the plan's list price. Change it if you pay something different.</p>
             <p class="error" id="error-priceUsd" hidden></p>
           </div>
 
@@ -198,8 +198,8 @@ export function renderForm(): HTMLElement {
         </div>
         <div class="field" id="field-retriesMinutes">
           <label for="input-retriesMinutes">Retry / fix-up minutes (optional)</label>
-          <p class="hint">Time spent on retries and reviewing output, not counted elsewhere.</p>
-          <input type="number" id="input-retriesMinutes" name="retriesMinutes" min="0" max="600" step="1" />
+          <p class="hint" id="hint-retriesMinutes">Time spent on retries and reviewing output, not counted elsewhere.</p>
+          <input type="number" id="input-retriesMinutes" name="retriesMinutes" min="0" max="600" step="1" aria-describedby="hint-retriesMinutes" />
           <p class="error" id="error-retriesMinutes" hidden></p>
         </div>
 
@@ -399,7 +399,11 @@ export function renderForm(): HTMLElement {
     } else {
       setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
     }
-    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Bring the result into view and move focus there too, so Tab carries on into the
+    // filled form rather than jumping back up to the paste box.
+    statusEl.setAttribute('tabindex', '-1');
+    statusEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    statusEl.focus({ preventScroll: true });
   }
   section.querySelector('#agent-paste-btn')!.addEventListener('click', fillFromReport);
   // Pasting a report fills the form straight away; the button stays for typed or edited text.

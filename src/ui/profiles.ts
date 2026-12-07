@@ -20,8 +20,23 @@ export function renderProfiles(): HTMLElement {
   let data: LoadedData = { logs: null, error: null };
   let showExample = false;
 
-  const reload = () => loadLogs((d) => ((data = d), render()));
-  reload();
+  // Only the newest load may change the page, so a slow failed try can't undo a later success.
+  let loadGeneration = 0;
+  const load = () => {
+    const generation = ++loadGeneration;
+    loadLogs((d) => {
+      if (generation !== loadGeneration) return;
+      data = d;
+      render();
+    });
+  };
+  // Retry shows the loading card while it tries again.
+  const reload = () => {
+    data = { logs: null, error: null };
+    render();
+    load();
+  };
+  load();
 
   function render(): void {
     rebuildKeepingFocus(section, renderNow);
@@ -57,7 +72,11 @@ export function renderProfiles(): HTMLElement {
       section.appendChild(loadingCard());
       return;
     }
-    if (!showExample && data.error) section.appendChild(errorCard(data.error, reload));
+    if (!showExample && data.error) {
+      section.appendChild(errorCard(data.error, reload));
+      // "No sessions with an outcome yet" under the error would read as no data, not an outage.
+      return;
+    }
 
     // Enough example rows that most task types reach a recommendation, so the layout reads.
     const logs = showExample ? generateExampleData(2000) : data.logs ?? [];

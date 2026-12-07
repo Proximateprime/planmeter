@@ -30,8 +30,23 @@ export function renderLimits(): HTMLElement {
   // Until someone picks a plan, show the one with the most sessions.
   let detailPlan: PlanId | null = null;
 
-  const reload = () => loadLogs((d) => ((data = d), render()));
-  reload();
+  // Only the newest load may change the page, so a slow failed try can't undo a later success.
+  let loadGeneration = 0;
+  const load = () => {
+    const generation = ++loadGeneration;
+    loadLogs((d) => {
+      if (generation !== loadGeneration) return;
+      data = d;
+      render();
+    });
+  };
+  // Retry shows the loading card while it tries again.
+  const reload = () => {
+    data = { logs: null, error: null };
+    render();
+    load();
+  };
+  load();
 
   function render(): void {
     rebuildKeepingFocus(section, renderNow);
