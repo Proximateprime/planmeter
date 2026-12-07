@@ -1,4 +1,4 @@
-import { PLANS, planLabel, type PlanId } from '../config/plans';
+import { LIMIT_WINDOWS, PLANS, TASK_TYPES, planLabel, type PlanId } from '../config/plans';
 import { fetchUsageLogs } from '../lib/api';
 import { generateExampleData } from '../lib/example-data';
 import { WORK_MEASURES, type MetricBasis, type WorkMeasure } from '../lib/leaderboard';
@@ -38,12 +38,13 @@ export function renderVs(): HTMLElement {
     showExample: false,
     a: parsed.a ?? 'claude_max_20x',
     b: parsed.b ?? 'chatgpt_pro',
-    measure: 'files_changed',
+    measure: parsed.measure ?? 'files_changed',
     basis: 'perDollar',
   };
 
   function persistUrl(): void {
-    replaceRouteQuery(serializeVsState({ a: state.a, b: state.b }));
+    if (!section.isConnected) return;
+    replaceRouteQuery(serializeVsState({ a: state.a, b: state.b, measure: state.measure }), 'vs');
   }
 
   function setState(patch: Partial<VsLocalState>): void {
@@ -139,15 +140,26 @@ export function renderVs(): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'card';
 
-    if (!result.enoughData) {
-      wrap.innerHTML = `<p class="status-banner info">${result.message}</p>`;
+    if (state.a === state.b) {
+      const same = document.createElement('p');
+      same.className = 'status-banner info';
+      same.textContent = 'Both sides are the same plan. Pick a different Plan B to compare.';
+      wrap.appendChild(same);
+    } else if (!result.enoughData && result.message) {
+      const msg = document.createElement('p');
+      msg.className = 'status-banner info';
+      msg.textContent = result.message;
+      wrap.appendChild(msg);
     }
 
     const sides = [result.a, result.b];
     const rows = [
       {
         label: 'Sample size',
-        values: sides.map((s) => `n = ${s.n}${s.n < 5 ? ' <span class="badge low-sample">low sample</span>' : ''}`),
+        values: sides.map(
+          (s) =>
+            `n = ${s.n}${s.nLogs !== s.n ? ` <span class="muted">(of ${s.nLogs})</span>` : ''}${s.n < 5 ? ' <span class="badge low-sample">low sample</span>' : ''}`,
+        ),
       },
       {
         label: 'Median work per $ (monthly)',
@@ -165,6 +177,8 @@ export function renderVs(): HTMLElement {
       },
     ];
 
+    const measureLabel = WORK_MEASURES.find((m) => m.id === state.measure)?.label ?? 'Work';
+    rows[1].label = `Median ${measureLabel.toLowerCase()} per $ (monthly)`;
     const table = document.createElement('table');
     table.innerHTML = `
       <thead><tr><th></th><th>${planLabel(state.a)}</th><th>${planLabel(state.b)}</th></tr></thead>
@@ -178,17 +192,24 @@ export function renderVs(): HTMLElement {
     wrap.appendChild(tableScroll);
 
     const taskTitle = document.createElement('h3');
-    taskTitle.textContent = '% of limit used, by task type (median)';
+    taskTitle.textContent = '% of limit used per session, by task type (median)';
     wrap.appendChild(taskTitle);
 
-    const taskTypes = new Set<string>([...sides[0].byTaskType.map((t) => t.taskType), ...sides[1].byTaskType.map((t) => t.taskType)]);
+    const rowKey = (t: { taskType: string; limitWindow: string }) => `${t.taskType}|${t.limitWindow}`;
+    const taskTypes = new Set<string>([...sides[0].byTaskType.map(rowKey), ...sides[1].byTaskType.map(rowKey)]);
+    const taskLabel = (key: string) => {
+      const [tt, w] = key.split('|');
+      const t = TASK_TYPES.find((x) => x.id === tt)?.label ?? tt;
+      const wl = LIMIT_WINDOWS.find((x) => x.id === w)?.label ?? w;
+      return `${t} <span class="muted">· ${wl.toLowerCase()}</span>`;
+    };
     if (taskTypes.size === 0) {
       const p = document.createElement('p');
       p.className = 'muted';
       p.textContent = 'No task-type breakdown yet for either plan.';
       wrap.appendChild(p);
     } else {
-      const findFor = (side: typeof sides[number], tt: string) => side.byTaskType.find((t) => t.taskType === tt);
+      const findFor = (side: typeof sides[number], key: string) => side.byTaskType.find((t) => rowKey(t) === key);
       const taskTable = document.createElement('table');
       taskTable.innerHTML = `
         <thead><tr><th>Task type</th><th>${planLabel(state.a)}</th><th>${planLabel(state.b)}</th></tr></thead>
@@ -197,7 +218,7 @@ export function renderVs(): HTMLElement {
             .map((tt) => {
               const aE = findFor(sides[0], tt);
               const bE = findFor(sides[1], tt);
-              return `<tr><td>${tt}</td><td>${aE ? `${aE.medianLimitPct}% (n=${aE.n})` : '—'}</td><td>${bE ? `${bE.medianLimitPct}% (n=${bE.n})` : '—'}</td></tr>`;
+              return `<tr><td>${taskLabel(tt)}</td><td>${aE ? `${aE.medianLimitPct}% (n=${aE.n})` : '—'}</td><td>${bE ? `${bE.medianLimitPct}% (n=${bE.n})` : '—'}</td></tr>`;
             })
             .join('')}
         </tbody>

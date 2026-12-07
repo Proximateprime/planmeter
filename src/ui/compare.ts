@@ -112,7 +112,7 @@ export function renderCompare(): HTMLElement {
     loadTimedOut: false,
     showExample: false,
     filters: { ...DEFAULT_FILTERS, ...initialParsed.filters },
-    datePreset: 'all',
+    datePreset: initialParsed.datePreset ?? 'all',
     measure: initialParsed.measure ?? DEFAULT_COMPARE_VIEW_STATE.measure,
     basis: initialParsed.basis ?? DEFAULT_COMPARE_VIEW_STATE.basis,
     excludeOutliers: initialParsed.excludeOutliers ?? true,
@@ -129,13 +129,16 @@ export function renderCompare(): HTMLElement {
   function persistUrlAndLocal(): void {
     const params = serializeCompareState({
       filters: state.filters,
+      datePreset: state.datePreset,
       measure: state.measure,
       basis: state.basis,
       excludeOutliers: state.excludeOutliers,
       myPlansOnly: state.myPlansOnly,
       columns: state.columns,
     });
-    replaceRouteQuery(params);
+    // A late load finishing after the person left this page must not touch their URL or saved view.
+    if (!section.isConnected) return;
+    replaceRouteQuery(params, 'compare');
     saveLocalState(params);
   }
 
@@ -145,20 +148,26 @@ export function renderCompare(): HTMLElement {
     render();
   }
 
+  let loadGeneration = 0;
   function startLoad(): void {
+    // Each Retry starts a new load; an older request that finishes late is ignored.
+    const generation = ++loadGeneration;
     state.logs = null;
     state.loadError = null;
     state.loadTimedOut = false;
+    if (timeoutHandle) clearTimeout(timeoutHandle);
     timeoutHandle = setTimeout(() => {
-      if (state.logs === null) setState({ loadTimedOut: true });
+      if (generation === loadGeneration && state.logs === null) setState({ loadTimedOut: true });
     }, LOAD_TIMEOUT_MS);
 
     fetchUsageLogs()
       .then((logs) => {
+        if (generation !== loadGeneration) return;
         if (timeoutHandle) clearTimeout(timeoutHandle);
         setState({ logs, loadTimedOut: false });
       })
       .catch((err: unknown) => {
+        if (generation !== loadGeneration) return;
         if (timeoutHandle) clearTimeout(timeoutHandle);
         setState({ logs: [], loadError: err instanceof Error ? err.message : String(err), loadTimedOut: false });
       });
@@ -253,9 +262,15 @@ export function renderCompare(): HTMLElement {
 
   function distinctModels(): string[] {
     const logs = state.showExample ? generateExampleData() : state.logs ?? [];
-    const set = new Set<string>();
-    for (const l of logs) if (l.model) set.add(l.model);
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    // One chip per model, ignoring case ("Opus 5.5" and "opus 5.5" are the same model),
+    // plus any model already selected, so a filter from a shared link can always be cleared.
+    const byKey = new Map<string, string>();
+    for (const m of state.filters.models ?? []) byKey.set(m.trim().toLowerCase(), m.trim());
+    for (const l of logs) {
+      const m = (l.model ?? '').trim();
+      if (m && !byKey.has(m.toLowerCase())) byKey.set(m.toLowerCase(), m);
+    }
+    return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b));
   }
 
   function renderFiltersPanel(): HTMLElement {
@@ -494,8 +509,9 @@ export function renderCompare(): HTMLElement {
         <button class="btn primary" id="retry-load-btn" type="button">Retry</button>
       `;
       wrap.querySelector('#retry-load-btn')!.addEventListener('click', () => {
-        setState({ loadTimedOut: false });
+        if (timeoutHandle) clearTimeout(timeoutHandle);
         startLoad();
+        render();
       });
     } else {
       wrap.innerHTML = `
@@ -515,7 +531,10 @@ export function renderCompare(): HTMLElement {
       <p>${escapeHtml(friendlyLoadError(message))}</p>
       <button class="btn primary" id="retry-load-btn" type="button">Retry</button>
     `;
-    wrap.querySelector('#retry-load-btn')!.addEventListener('click', () => startLoad());
+    wrap.querySelector('#retry-load-btn')!.addEventListener('click', () => {
+      startLoad();
+      render(); // show the loading skeleton straight away
+    });
     return wrap;
   }
 
@@ -531,6 +550,23 @@ export function renderCompare(): HTMLElement {
       </div>
     `;
     wrap.querySelector('#try-example-btn')!.addEventListener('click', () => setState({ showExample: true }));
+    return wrap;
+  }
+
+  function renderNoMatchState(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'card empty-state';
+    const total = (state.showExample ? generateExampleData() : state.logs ?? []).length;
+    wrap.innerHTML = `
+      <h2>No sessions match these filters</h2>
+      <p>${total} session${total === 1 ? '' : 's'} logged in all. Loosen a filter to see them.</p>
+      <div class="cta-row" style="justify-content:center;">
+        <button class="btn primary" id="clear-filters-btn" type="button">Clear all filters</button>
+      </div>
+    `;
+    wrap.querySelector('#clear-filters-btn')!.addEventListener('click', () =>
+      setState({ filters: { ...DEFAULT_FILTERS, models: [] }, datePreset: 'all', myPlansOnly: false, page: 1 }),
+    );
     return wrap;
   }
 
@@ -884,7 +920,7 @@ export function renderCompare(): HTMLElement {
     const filtered = filteredLogs();
 
     if (filtered.length === 0) {
-      results.appendChild(renderEmptyState());
+      results.appendChild(sourceLogs().length === 0 && !state.myPlansOnly ? renderEmptyState() : renderNoMatchState());
       results.appendChild(renderMySessionsCard());
       return;
     }

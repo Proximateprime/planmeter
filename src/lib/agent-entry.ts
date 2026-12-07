@@ -108,9 +108,44 @@ const WINDOW_ALIASES: Record<string, string> = {
 };
 
 function stripNumber(raw: string): string {
-  // Tolerate "18%", "$200", "1,250" and "1.5h" from agents.
-  return raw.trim().replace(/[%$,]/g, '').replace(/\s*(h|hrs?|hours?|min|mins|minutes)$/i, '');
+  // Tolerate "18%", "$200" and "1,250" from agents.
+  return raw.trim().replace(/[%$,]/g, '');
 }
+
+type DurationUnit = 'minutes' | 'hours' | 'days';
+const UNIT_PATTERNS: [RegExp, DurationUnit][] = [
+  [/^(m|mins?|minutes?)$/i, 'minutes'],
+  [/^(h|hrs?|hours?)$/i, 'hours'],
+  [/^(d|days?)$/i, 'days'],
+];
+const MINUTES_PER: Record<DurationUnit, number> = { minutes: 1, hours: 60, days: 24 * 60 };
+
+/**
+ * Reads a duration like "90 min", "1.5h" or "2 days" and converts it to `target`.
+ * A bare number is taken as already being in `target`. Returns the raw text when it
+ * can't be read, so the normal checks flag it instead of saving a wrong number.
+ */
+export function parseDuration(raw: string, target: DurationUnit): string {
+  const cleaned = raw.trim().replace(/,/g, '');
+  const match = /^(-?\d+(?:\.\d+)?)\s*([a-z]*)\.?$/i.exec(cleaned);
+  if (!match) return cleaned;
+  const amount = Number(match[1]);
+  if (match[2] === '') return match[1];
+  const unit = UNIT_PATTERNS.find(([re]) => re.test(match[2]))?.[1];
+  if (!unit) return cleaned;
+  const converted = (amount * MINUTES_PER[unit]) / MINUTES_PER[target];
+  // Two decimals is what the database keeps.
+  return String(Math.round(converted * 100) / 100);
+}
+
+const DURATION_TARGET: Partial<Record<keyof UsageLogDraft, DurationUnit>> = {
+  agentHours: 'hours',
+  retriesMinutes: 'minutes',
+  timeToLimitValue: 'hours',
+};
+
+/** Block keys are always lowercase snake_case; anything else after a gap is chat. */
+const BLOCK_KEY_RE = /^[a-z_]+$/;
 
 /** Finds the PLANMETER v1 block in pasted text (fences and surrounding chat are ignored). */
 export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
@@ -121,16 +156,23 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
   const start = lines.findIndex((l) => l.trim().replace(/^[`>\s]+/, '').toUpperCase().startsWith(AGENT_ENTRY_HEADER.toUpperCase()));
   if (start === -1) return { found: false, draft, keys, issues };
 
+  let sawGap = false;
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i].trim().replace(/^>\s?/, '').replace(/^[-*]\s+/, '');
     if (line.startsWith('```')) break;
-    if (line === '') continue;
+    if (line === '') {
+      if (keys.length > 0) sawGap = true;
+      continue;
+    }
     if (line.toUpperCase().startsWith(AGENT_ENTRY_HEADER.toUpperCase())) break; // a second block starts
     const match = /^([A-Za-z_ ]+?)\s*[:=]\s*(.*)$/.exec(line);
     if (!match) {
       issues.push(`Couldn't read the line "${line.slice(0, 60)}".`);
       continue;
     }
+    // After a blank line, a line that isn't in the block's own key format is the
+    // agent's chat ("Note: I also..."), not part of the report.
+    if (sawGap && !(BLOCK_KEY_RE.test(match[1].trim()) && KNOWN_KEYS.has(match[1].trim()))) break;
     const key = match[1].trim().toLowerCase().replace(/\s+/g, '_');
     const value = match[2].trim();
     if (!KNOWN_KEYS.has(key)) {
@@ -163,7 +205,8 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     }
 
     if (key === 'limit_window') {
-      draft.limitWindow = WINDOW_ALIASES[value.toLowerCase().replace(/[^a-z0-9]/g, '')] ?? value;
+      const squashed = value.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(window|limit)$/, '');
+      draft.limitWindow = WINDOW_ALIASES[squashed] ?? value;
       continue;
     }
 
@@ -178,7 +221,9 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     const numeric = ['priceUsd', 'filesChanged', 'agentHours', 'prs', 'linesChanged', 'limitPct', 'parallelSessions', 'retriesMinutes', 'timeToLimitValue'];
     const lowered = ['taskType', 'effort', 'harness', 'outcome', 'bugType'];
     let parsed = value;
-    if (numeric.includes(field)) parsed = stripNumber(value);
+    const durationTarget = DURATION_TARGET[field];
+    if (durationTarget) parsed = parseDuration(value, durationTarget);
+    else if (numeric.includes(field)) parsed = stripNumber(value);
     else if (lowered.includes(field)) parsed = value.toLowerCase().replace(/\s+/g, '_');
     (draft[field] as string) = parsed;
   }

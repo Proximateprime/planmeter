@@ -85,10 +85,11 @@ export function computeLeaderboard(logs: UsageLog[], options: LeaderboardOptions
 
     stats.push({
       plan,
-      n: entries.length,
+      // n is the number of entries the median is actually built from.
+      n: valuesForStats.length,
       median: median(valuesForStats),
       iqr: iqr(valuesForStats),
-      lowSample: entries.length < MIN_SAMPLE_SIZE,
+      lowSample: valuesForStats.length < MIN_SAMPLE_SIZE,
       entries,
     });
   }

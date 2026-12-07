@@ -39,9 +39,14 @@ export function navigate(route: Route, query?: URLSearchParams): void {
   window.location.hash = routeHref(route, query);
 }
 
-/** Replaces the current URL's query string without pushing a new history entry or re-rendering. */
-export function replaceRouteQuery(query: URLSearchParams): void {
+/**
+ * Replaces the current URL's query string without pushing a new history entry or re-rendering.
+ * `forRoute` is the page asking. If the person has already moved to another page (a slow
+ * load finishing late, say), nothing changes, so one page can't overwrite another's link.
+ */
+export function replaceRouteQuery(query: URLSearchParams, forRoute?: Route): void {
   const route = currentRoute();
+  if (forRoute && forRoute !== route) return;
   const path = ROUTE_PATHS[route];
   const qs = query.toString() ? `?${query.toString()}` : '';
   const newHash = `#${path}${qs}`;

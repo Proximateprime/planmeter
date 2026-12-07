@@ -80,7 +80,12 @@ function buildDialog(): HTMLDialogElement {
   }
 
   function setStatus(message: string, kind: 'error' | 'success' | '' = ''): void {
-    statusEl.innerHTML = message ? `<div class="status-banner ${kind}">${message}</div>` : '';
+    statusEl.innerHTML = '';
+    if (!message) return;
+    const banner = document.createElement('div');
+    banner.className = `status-banner ${kind}`;
+    banner.textContent = message;
+    statusEl.appendChild(banner);
   }
 
   function resetForm(): void {
@@ -122,7 +127,8 @@ function buildDialog(): HTMLDialogElement {
       message: result.value.message,
       email: result.value.email,
       name: result.value.name,
-      page: window.location.hash || '#/',
+      // The database keeps at most 200 characters for the page; long compare links are cut.
+      page: (window.location.hash || '#/').slice(0, 200),
     })
       .then((res) => {
         submitBtn.disabled = false;

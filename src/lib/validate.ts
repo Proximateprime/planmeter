@@ -56,6 +56,16 @@ export interface ValidationResult {
 }
 
 const MIN_WORK_DATE = '2024-01-01';
+/** Matches the time_to_limit_hours check in supabase/migrations/0002_details.sql. */
+const MAX_TIME_TO_LIMIT_HOURS = 2000;
+
+/** True for a real calendar date written YYYY-MM-DD (rejects 2025-02-30 and 2025-13-01). */
+export function isRealDate(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const [y, m, d] = raw.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
 
 /** Today's date (UTC) as YYYY-MM-DD, the max allowed work_date per the DB check (today + 1). */
 export function maxAllowedWorkDate(now: Date): string {
@@ -149,12 +159,17 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     errors.limitPct = 'Enter the % of your limit used.';
   } else if (limitPct <= 0 || limitPct > 100) {
     errors.limitPct = 'Must be greater than 0 and at most 100.';
+  } else if (limitPct < 0.01) {
+    // The database keeps two decimals, so anything smaller is saved as 0 and refused.
+    errors.limitPct = 'The smallest amount you can log is 0.01%.';
   }
 
   // work date
   const maxDate = maxAllowedWorkDate(now);
   if (draft.workDate.trim() === '') {
     errors.workDate = 'Choose a date.';
+  } else if (!isRealDate(draft.workDate)) {
+    errors.workDate = 'Use a real date, written YYYY-MM-DD.';
   } else if (draft.workDate < MIN_WORK_DATE) {
     errors.workDate = `Date must be on or after ${MIN_WORK_DATE}.`;
   } else if (draft.workDate > maxDate) {
@@ -209,8 +224,9 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
     const amount = parseOptionalNumber(draft.timeToLimitValue);
     if (amount === undefined || amount === null) {
       errors.timeToLimitValue = 'Enter how long it took.';
-    } else if (amount <= 0 || amount > (draft.timeToLimitUnit === 'days' ? 90 : 2000)) {
-      errors.timeToLimitValue = 'That number looks off.';
+    } else if (amount <= 0 || timeToLimitHours(amount, draft.timeToLimitUnit) > MAX_TIME_TO_LIMIT_HOURS) {
+      errors.timeToLimitValue =
+        draft.timeToLimitUnit === 'days' ? 'Enter from 0 to 83 days.' : 'Enter from 0 to 2000 hours.';
     } else {
       timeToLimitHoursValue = timeToLimitHours(amount, draft.timeToLimitUnit);
     }

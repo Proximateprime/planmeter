@@ -2,7 +2,7 @@ import { BUG_TYPES, EFFORT_LEVELS, HARNESSES, LIMIT_WINDOWS, MODEL_SUGGESTIONS, 
 import { checkAgentEntry, parseAgentEntry, type EntryCheck } from '../lib/agent-entry';
 import { escapeHtml } from '../lib/safe-dom';
 import { insertUsageLog } from '../lib/api';
-import { addMySession } from '../lib/personal-log';
+import { addMySession, getMySessions } from '../lib/personal-log';
 import {
   isHoneypotTriggered,
   isLocalRateLimited,
@@ -38,15 +38,15 @@ function recordSubmissionTimestamp(nowMs: number): void {
 }
 
 function planOptionsHtml(): string {
-  return PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
+  return '<option value="">Choose a plan</option>' + PLANS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
 }
 
 function taskTypeOptionsHtml(): string {
-  return TASK_TYPES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
+  return '<option value="">Choose a task type</option>' + TASK_TYPES.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
 }
 
 function limitWindowOptionsHtml(): string {
-  return LIMIT_WINDOWS.map((w) => `<option value="${w.id}">${w.label}</option>`).join('');
+  return '<option value="">Choose a window</option>' + LIMIT_WINDOWS.map((w) => `<option value="${w.id}">${w.label}</option>`).join('');
 }
 
 function effortOptionsHtml(): string {
@@ -286,6 +286,22 @@ export function renderForm(): HTMLElement {
   workDateInput.value = todayLocalDateString();
   workDateInput.max = todayLocalDateString();
 
+  // Start from the plan, task type, window, model and tool of the last session saved in this
+  // browser, so a regular logger only fills in the numbers. A first visit starts blank, so
+  // nobody saves "Claude Pro" by accident.
+  const last = getMySessions()[0]?.entry;
+  if (last) {
+    planSelect.value = last.plan ?? '';
+    if (last.plan === 'other') planOtherInput.value = last.plan_other ?? '';
+    (section.querySelector<HTMLSelectElement>('#input-taskType')!).value = last.task_type ?? '';
+    (section.querySelector<HTMLSelectElement>('#input-limitWindow')!).value = last.limit_window ?? '';
+    (section.querySelector<HTMLInputElement>('#input-model')!).value = last.model ?? '';
+    (section.querySelector<HTMLSelectElement>('#input-effort')!).value = last.effort ?? '';
+    harnessSelect.value = last.harness ?? '';
+    harnessOtherField.hidden = harnessSelect.value !== 'other';
+    (section.querySelector<HTMLInputElement>('#input-harnessOther')!).value = last.harness_other ?? '';
+  }
+
   let priceTouchedByUser = false;
   priceInput.addEventListener('input', () => {
     priceTouchedByUser = true;
@@ -300,6 +316,9 @@ export function renderForm(): HTMLElement {
   }
   planSelect.addEventListener('change', applyPlanDefaults);
   applyPlanDefaults();
+  if (last && last.plan === planSelect.value && last.price_usd != null) {
+    priceInput.value = String(last.price_usd);
+  }
 
   harnessSelect.addEventListener('change', () => {
     harnessOtherField.hidden = harnessSelect.value !== 'other';
@@ -330,14 +349,18 @@ export function renderForm(): HTMLElement {
     showChecks(checkAgentEntry(parsed, new Date()));
     if (!parsed.found) return;
     const d = parsed.draft;
-    if (d.plan) planSelect.value = d.plan;
+    planSelect.value = d.plan;
     planOtherInput.value = d.planOther;
     applyPlanDefaults();
     if (d.priceUsd !== '') {
       priceInput.value = d.priceUsd;
       priceTouchedByUser = true;
+    } else {
+      // No price in the report: fall back to the plan's list price, not an earlier paste's.
+      priceTouchedByUser = false;
+      applyPlanDefaults();
     }
-    if (d.taskType) taskTypeSelect.value = d.taskType;
+    taskTypeSelect.value = d.taskType;
     syncBugType();
     setValue('#input-outcome', d.outcome ?? '');
     setValue('#input-bugType', d.bugType ?? '');
@@ -353,7 +376,7 @@ export function renderForm(): HTMLElement {
     setValue('#input-prs', d.prs);
     setValue('#input-retriesMinutes', d.retriesMinutes);
     setValue('#input-limitPct', d.limitPct);
-    if (d.limitWindow) setValue('#input-limitWindow', d.limitWindow);
+    setValue('#input-limitWindow', d.limitWindow);
     if (d.workDate) workDateInput.value = d.workDate;
     for (const radio of limitOutcomeRadios) radio.checked = radio.value === d.limitOutcome;
     timeToLimitField.hidden = d.limitOutcome !== 'hit';
@@ -403,7 +426,12 @@ export function renderForm(): HTMLElement {
       statusEl.innerHTML = '';
       return;
     }
-    statusEl.innerHTML = `<div class="status-banner ${kind}">${message}</div>`;
+    // textContent, not innerHTML: server error text must never be read as markup.
+    const banner = document.createElement('div');
+    banner.className = `status-banner ${kind}`;
+    banner.textContent = message;
+    statusEl.innerHTML = '';
+    statusEl.appendChild(banner);
   }
 
   function readDraft(): UsageLogDraft {
@@ -448,8 +476,8 @@ export function renderForm(): HTMLElement {
       </div>
     `;
     section.querySelector('#log-another-btn')!.addEventListener('click', () => {
-      section.innerHTML = '';
-      section.appendChild(renderForm());
+      section.replaceWith(renderForm());
+      window.scrollTo({ top: 0 });
     });
   }
 
