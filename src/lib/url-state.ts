@@ -64,7 +64,9 @@ function parseCsv<T extends string>(raw: string | null, allowed: readonly T[]): 
   return raw
     .split(',')
     .map((v) => v.trim())
-    .filter((v): v is T => (allowed as readonly string[]).includes(v));
+    .filter((v): v is T => (allowed as readonly string[]).includes(v))
+    // A hand-edited link like cols=date,date shouldn't draw the same column twice.
+    .filter((v, i, all) => all.indexOf(v) === i);
 }
 
 /** Serializes compare-view state into URL search params (for a shareable/bookmarkable URL). */

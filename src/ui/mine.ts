@@ -14,6 +14,7 @@ import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows'
 import { escapeHtml } from '../lib/safe-dom';
 import { routeHref } from './router';
 import { rebuildKeepingFocus } from './keep-focus';
+import { todayLocalDateString } from '../lib/local-date';
 
 const TASK_LABELS: Record<string, string> = Object.fromEntries(TASK_TYPES.map((t) => [t.id, t.label]));
 const windowLabel = (id: string) => (LIMIT_WINDOWS.find((w) => w.id === id)?.label ?? id).toLowerCase();
@@ -117,11 +118,11 @@ export function renderMine(): HTMLElement {
       render();
     });
     intro.querySelector('#mine-export')!.addEventListener('click', () => {
-      downloadText(`planmeter-my-sessions-${new Date().toISOString().slice(0, 10)}.json`, exportMySessions(getMySessions()), 'application/json');
+      downloadText(`planmeter-my-sessions-${todayLocalDateString()}.json`, exportMySessions(getMySessions()), 'application/json');
     });
     intro.querySelector('#mine-csv')!.addEventListener('click', () => {
       const rows = getMySessions().map((s) => [...usageCsvRow(s.entry), s.entry.note ?? '']);
-      downloadText(`planmeter-my-sessions-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([[...USAGE_CSV_HEADER, 'note'], ...rows]), 'text/csv;charset=utf-8;');
+      downloadText(`planmeter-my-sessions-${todayLocalDateString()}.csv`, toCsv([[...USAGE_CSV_HEADER, 'note'], ...rows]), 'text/csv;charset=utf-8;');
     });
     const fileInput = intro.querySelector<HTMLInputElement>('#mine-import-file')!;
     fileInput.addEventListener('change', () => {

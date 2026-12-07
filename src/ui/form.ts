@@ -12,6 +12,7 @@ import {
   type UsageLogDraft,
 } from '../lib/validate';
 import { routeHref } from './router';
+import { todayLocalDateString } from '../lib/local-date';
 
 const THROTTLE_STORAGE_KEY = 'planmeter_submission_timestamps_v1';
 const MAX_NOTE_LENGTH = 500;
@@ -57,12 +58,6 @@ function harnessOptionsHtml(): string {
   return `<option value="">Not sure / other</option>${HARNESSES.filter((h) => h.id !== 'other')
     .map((h) => `<option value="${h.id}">${h.label}</option>`)
     .join('')}<option value="other">Other</option>`;
-}
-
-function todayLocalDateString(): string {
-  const now = new Date();
-  const tzOffsetMs = now.getTimezoneOffset() * 60000;
-  return new Date(now.getTime() - tzOffsetMs).toISOString().slice(0, 10);
 }
 
 export function renderForm(): HTMLElement {
