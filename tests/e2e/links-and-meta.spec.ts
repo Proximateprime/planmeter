@@ -9,7 +9,7 @@ const ROUTES: { path: string; title: RegExp }[] = [
   { path: '/#/privacy', title: /Privacy · PlanMeter/ },
   { path: '/#/mine', title: /My usage · PlanMeter/ },
   { path: '/#/skill', title: /Agent skill · PlanMeter/ },
-  { path: '/#/profiles', title: /Which model for which task · PlanMeter/ },
+  { path: '/#/profiles', title: /Best model for each task · PlanMeter/ },
   { path: '/#/limits', title: /Limit changes · PlanMeter/ },
 ];
 

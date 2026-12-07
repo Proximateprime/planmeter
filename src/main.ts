@@ -38,7 +38,7 @@ const ROUTE_TITLES: Record<Route, string> = {
   vs: 'Head to head · PlanMeter',
   privacy: 'Privacy · PlanMeter',
   skill: 'Agent skill · PlanMeter',
-  profiles: 'Which model for which task · PlanMeter',
+  profiles: 'Best model for each task · PlanMeter',
   limits: 'Limit changes · PlanMeter',
   mine: 'My usage · PlanMeter',
 };
