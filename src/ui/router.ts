@@ -14,7 +14,8 @@ const ROUTE_PATHS: Record<Route, string> = {
 
 export function currentRoute(): Route {
   const hash = window.location.hash.replace(/^#/, '');
-  const path = hash.split('?')[0];
+  // "#/log/" and "#/Log" are the same page as "#/log": shared links pick these up.
+  const path = hash.split('?')[0].replace(/(.)\/+$/, '$1').toLowerCase();
   const match = (Object.entries(ROUTE_PATHS) as [Route, string][]).find(([, p]) => p === path && p !== '/');
   return match ? match[0] : 'compare';
 }
