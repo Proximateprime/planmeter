@@ -55,12 +55,25 @@ function buildDialog(): HTMLDialogElement {
 
   let sent = false;
   let sending = false;
+  let closeTimer: number | undefined;
+  // Old browsers without <dialog> support have no close(); hide it by hand there.
+  const closeDialog = () => {
+    if (typeof dialog.close === 'function') dialog.close();
+    else if (dialog.hasAttribute('open')) {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    }
+  };
+  const closeSoon = (ms: number) => {
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(closeDialog, ms);
+  };
 
   messageInput.addEventListener('input', () => {
     counter.textContent = `${messageInput.value.length} / ${MAX_MESSAGE_LENGTH}`;
   });
 
-  closeBtn.addEventListener('click', () => dialog.close());
+  closeBtn.addEventListener('click', closeDialog);
   // Close on a click on the dimmed backdrop only. The dialog element itself also
   // receives clicks in its own padding, and a text selection that ends outside the
   // box, so check where the press started and ended rather than e.target alone.
@@ -74,7 +87,7 @@ function buildDialog(): HTMLDialogElement {
     pressStartedOutside = e.target === dialog && outsideBox(e);
   });
   dialog.addEventListener('click', (e) => {
-    if (e.target === dialog && pressStartedOutside && outsideBox(e)) dialog.close();
+    if (e.target === dialog && pressStartedOutside && outsideBox(e)) closeDialog();
     pressStartedOutside = false;
   });
 
@@ -132,7 +145,7 @@ function buildDialog(): HTMLDialogElement {
     if (isFeedbackHoneypotTriggered(websiteInput.value)) {
       sent = true;
       setStatus('Thanks. I read every one of these.', 'success');
-      setTimeout(() => dialog.close(), 1200);
+      closeSoon(1200);
       return;
     }
 
@@ -165,13 +178,15 @@ function buildDialog(): HTMLDialogElement {
         if (res.ok) {
           // Keep Send disabled until the dialog closes, so a second press can't send it twice.
           if (!dialog.open) {
-            // Closed while it was sending: clear it now, since no close event will follow.
+            // Closed while it was sending: clear it now, since no close event will follow,
+            // and say it went through, so reopening doesn't look like it was lost.
             resetForm();
+            setStatus('Your last message was sent. Thanks.', 'success');
             return;
           }
           sent = true;
           setStatus('Thanks. I read every one of these.', 'success');
-          setTimeout(() => dialog.close(), 1500);
+          closeSoon(1500);
         } else {
           submitBtn.disabled = false;
           setStatus(
@@ -192,6 +207,8 @@ function buildDialog(): HTMLDialogElement {
   // A message that was sent is cleared. One that wasn't (Esc, the close button, a
   // click outside) stays, so closing by accident doesn't lose what was typed.
   dialog.addEventListener('close', () => {
+    // A pending auto-close belongs to this visit; it mustn't shut the next one.
+    window.clearTimeout(closeTimer);
     if (sent) resetForm();
     else if (!sending) {
       clearErrors();
@@ -206,6 +223,7 @@ function buildDialog(): HTMLDialogElement {
 
 export function openFeedbackDialog(): void {
   if (!dialogEl) dialogEl = buildDialog();
+  if (!dialogEl.isConnected) document.body.appendChild(dialogEl);
   if (typeof dialogEl.showModal === 'function') dialogEl.showModal();
   else dialogEl.setAttribute('open', '');
 }

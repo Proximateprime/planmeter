@@ -744,10 +744,10 @@ export function renderCompare(): HTMLElement {
     toolbar.querySelector<HTMLSelectElement>('#sort-key')!.value = state.sortKey;
     toolbar.querySelector<HTMLSelectElement>('#sort-dir')!.value = state.sortDir;
     toolbar.querySelector<HTMLSelectElement>('#sort-key')!.addEventListener('change', (e) =>
-      setState({ sortKey: (e.target as HTMLSelectElement).value as SortKey }),
+      setState({ sortKey: (e.target as HTMLSelectElement).value as SortKey, page: 1 }),
     );
     toolbar.querySelector<HTMLSelectElement>('#sort-dir')!.addEventListener('change', (e) =>
-      setState({ sortDir: (e.target as HTMLSelectElement).value as 'asc' | 'desc' }),
+      setState({ sortDir: (e.target as HTMLSelectElement).value as 'asc' | 'desc', page: 1 }),
     );
     toolbar.querySelector<HTMLButtonElement>('#export-csv-btn')!.addEventListener('click', exportCsv);
 

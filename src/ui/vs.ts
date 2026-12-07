@@ -58,9 +58,19 @@ export function renderVs(): HTMLElement {
     render();
   }
 
-  fetchUsageLogs()
-    .then((logs) => setState({ logs }))
-    .catch((err: unknown) => setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) }));
+  // Only the newest load may change the page, so a slow failed try can't undo a later success.
+  let loadGeneration = 0;
+  function load(): void {
+    const generation = ++loadGeneration;
+    fetchUsageLogs()
+      .then((logs) => {
+        if (generation === loadGeneration) setState({ logs, loadError: null });
+      })
+      .catch((err: unknown) => {
+        if (generation === loadGeneration) setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) });
+      });
+  }
+  load();
 
   function sourceLogs(): UsageLog[] {
     return state.showExample ? generateExampleData() : state.logs ?? [];
@@ -124,11 +134,13 @@ export function renderVs(): HTMLElement {
     if (state.loadError && !state.showExample) {
       section.appendChild(
         errorCard(state.loadError, () => {
-          fetchUsageLogs()
-            .then((logs) => setState({ logs, loadError: null }))
-            .catch((err: unknown) => setState({ logs: [], loadError: err instanceof Error ? err.message : String(err) }));
+          // Show the loading card while it tries again.
+          setState({ logs: null, loadError: null });
+          load();
         }),
       );
+      // A table of zero-session rows under the error would read as "no data", not an outage.
+      return;
     }
 
     // Nobody has logged anything yet: a table of dashes says less than this does.
