@@ -65,7 +65,8 @@ test('logging a session with model, effort, and time-to-limit appears in Compare
   await page.locator('#input-plan').selectOption('devin');
   await page.locator('#input-priceUsd').fill('500');
   await page.locator('#input-taskType').selectOption('feature');
-  await page.locator('#input-limitWindow').selectOption('5h');
+  // Weekly, since a limit can't run out after its own window (2 days is past a 5-hour window).
+  await page.locator('#input-limitWindow').selectOption('weekly');
   await page.locator('#input-model').fill('Sonnet 4.5');
   await page.locator('#input-effort').selectOption('high');
   await page.locator('#input-filesChanged').fill('8');
@@ -89,4 +90,13 @@ test('logging a session with model, effort, and time-to-limit appears in Compare
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /My sessions \(1\)/ })).toBeVisible();
   await expect(page.locator('.card', { hasText: 'My sessions' })).toContainText('Devin');
+});
+
+test('a report link fills the form and clears the address bar, without saving', async ({ page }) => {
+  const { inserts } = await mockUsageLogsInsert(page);
+  await page.goto('/#/log?plan=claude_pro&task_type=feature&files_changed=3&limit_pct=7&limit_window=5h');
+  await expect(page.locator('#input-plan')).toHaveValue('claude_pro');
+  await expect(page.locator('#input-filesChanged')).toHaveValue('3');
+  await expect(page).toHaveURL(/#\/log$/);
+  expect(inserts).toHaveLength(0);
 });

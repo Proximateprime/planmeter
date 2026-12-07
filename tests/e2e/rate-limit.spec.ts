@@ -15,5 +15,6 @@ test('shows a friendly message when the server rate-limits the submission', asyn
   await page.locator('#input-limitPct').fill('10');
   await page.getByRole('button', { name: 'Save session' }).click();
 
-  await expect(page.locator('#form-status')).toContainText(/hit the submission limit/i);
+  // Save messages show beside the Save button.
+  await expect(page.locator('#save-status')).toContainText(/hit the submission limit/i);
 });
