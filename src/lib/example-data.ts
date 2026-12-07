@@ -17,6 +17,7 @@ import {
   type TaskType,
 } from '../config/plans';
 import { todayLocalDateString } from './local-date';
+import { windowsPerMonth } from './normalize';
 import type { UsageLog } from './types';
 
 /** Deterministic PRNG (mulberry32) so example data is stable across renders/tests. */
@@ -33,16 +34,20 @@ function mulberry32(seed: number): () => number {
 
 const EXAMPLE_PLANS: PlanId[] = PLAN_IDS.filter((p) => p !== 'other');
 
-/** % of the window the biggest made-up session uses on a $20 plan. */
-const EXAMPLE_FULL_SESSION_PCT: Record<LimitWindow, number> = { '5h': 90, weekly: 30, monthly: 8 };
+/**
+ * % of a window the biggest made-up session uses on a $20 plan: most of a 5-hour window,
+ * and the same share of a month's limit in the longer windows. Keeping that share the
+ * same means the window a session happens to be logged against doesn't move its plan
+ * up or down the made-up rankings.
+ */
+const EXAMPLE_FULL_SESSION_PCT: Record<LimitWindow, number> = {
+  '5h': 90,
+  weekly: (90 * windowsPerMonth('weekly')) / windowsPerMonth('5h'),
+  monthly: (90 * windowsPerMonth('monthly')) / windowsPerMonth('5h'),
+};
 
 /** Price for a made-up session on a plan with no list price here (Devin, X Premium+). */
 const EXAMPLE_PRICE_WHEN_UNLISTED = 50;
-
-/** The window each made-up plan meters most of the time. Assigned in turn, not a claim about the real plan. */
-const EXAMPLE_HOME_WINDOW = Object.fromEntries(
-  PLAN_IDS.map((p, i) => [p, LIMIT_WINDOW_IDS[i % LIMIT_WINDOW_IDS.length]]),
-) as Record<PlanId, LimitWindow>;
 
 /**
  * Generates plausible, clearly-fake rows for the "preview with example data"
@@ -56,7 +61,7 @@ export function generateExampleData(count = 40, seed = 42, today: string = today
   const rand = mulberry32(seed);
   // Separate stream for the outcome/bug fields so the original fields stay the same.
   const rand2 = mulberry32(seed + 1);
-  // And one for the window, so adding it left the other fields as they were.
+  // And one for the session size, so adding it left the other fields as they were.
   const rand3 = mulberry32(seed + 2);
   const pick = <T,>(arr: T[]): T => arr[Math.floor(rand() * arr.length)];
   const rows: UsageLog[] = [];
@@ -69,10 +74,7 @@ export function generateExampleData(count = 40, seed = 42, today: string = today
       rand(); // was a random price per session; one made-up price per plan reads better
       price = EXAMPLE_PRICE_WHEN_UNLISTED;
     }
-    const randomWindow: LimitWindow = pick(LIMIT_WINDOW_IDS);
-    // Each plan meters one window most of the time, as real plans do. Mixing windows at
-    // random made every plan's trend swing wildly on the Limit changes page.
-    const limitWindow: LimitWindow = rand3() < 0.85 ? EXAMPLE_HOME_WINDOW[plan] : randomWindow;
+    const limitWindow: LimitWindow = pick(LIMIT_WINDOW_IDS);
     const taskType: TaskType = pick(TASK_TYPE_IDS);
     const daysAgo = Math.floor(rand() * 60);
     const workDate = new Date(Date.UTC(ty, tm - 1, td));
