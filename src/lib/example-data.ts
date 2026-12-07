@@ -2,9 +2,7 @@ import {
   BUG_TYPE_IDS,
   EFFORT_LEVEL_IDS,
   OUTCOME_IDS,
-  HARNESS_IDS,
   LIMIT_WINDOW_IDS,
-  MODEL_SUGGESTIONS,
   PLAN_BY_ID,
   PLAN_IDS,
   TASK_TYPE_IDS,
@@ -55,6 +53,41 @@ const EXAMPLE_PRICE_WHEN_UNLISTED = 50;
  * toggle. Never persisted — purely client-side so the compare view has
  * something to render for first-time visitors before real logs exist.
  */
+type Vendor = 'claude' | 'cursor' | 'chatgpt' | 'grok' | 'devin' | 'copilot';
+
+function planVendor(plan: PlanId): Vendor {
+  if (plan.startsWith('claude')) return 'claude';
+  if (plan.startsWith('cursor')) return 'cursor';
+  if (plan.startsWith('chatgpt')) return 'chatgpt';
+  if (plan === 'grok_x_premium' || plan === 'supergrok') return 'grok';
+  if (plan === 'devin') return 'devin';
+  return 'copilot';
+}
+
+const EXAMPLE_MODELS: Record<Vendor, string[]> = {
+  claude: ['Opus', 'Sonnet', 'Haiku'],
+  cursor: ['Composer', 'Sonnet', 'GPT-5.1'],
+  chatgpt: ['GPT-5.1', 'Codex'],
+  grok: ['Grok'],
+  devin: ['Sonnet', 'GPT-5.1'],
+  copilot: ['GPT-5.1', 'Sonnet'],
+};
+
+const EXAMPLE_HARNESSES: Record<Vendor, Harness[]> = {
+  claude: ['claude_code', 'other'],
+  cursor: ['cursor'],
+  chatgpt: ['codex_cli'],
+  grok: ['other'],
+  devin: ['devin'],
+  copilot: ['other'],
+};
+
+const EXAMPLE_HARNESS_OTHER: Partial<Record<Vendor, string>> = {
+  claude: 'T3 Code',
+  grok: 'Grok bot',
+  copilot: 'VS Code',
+};
+
 export function generateExampleData(count = 40, seed = 42, today: string = todayLocalDateString()): UsageLog[] {
   // Sessions fall in the 60 days up to today, so date filters like "Last 30 days" and
   // the Limit changes page have something to show. (They used to end on Jan 1, 2026.)
@@ -110,6 +143,7 @@ export function generateExampleData(count = 40, seed = 42, today: string = today
     const limitPct = Math.min(100, Math.max(0.01, Math.round(sessionPct * 100) / 100));
 
     const hitLimit = rand() < 0.6;
+    let harness: Harness | null = null;
     rows.push({
       id: `example-${i}`,
       created_at: workDate.toISOString(),
@@ -125,10 +159,12 @@ export function generateExampleData(count = 40, seed = 42, today: string = today
       limit_pct: limitPct,
       work_date: workDate.toISOString().slice(0, 10),
       note: rand() < 0.3 ? 'Example note describing the session.' : null,
-      model: rand() < 0.7 ? pick(MODEL_SUGGESTIONS) : null,
+      // Models and tools that each plan actually offers, so the example doesn't show a Grok
+      // model on a Claude plan. pick() still makes one draw, so other fields stay the same.
+      model: rand() < 0.7 ? pick(EXAMPLE_MODELS[planVendor(plan)]) : null,
       effort: rand() < 0.5 ? pick(EFFORT_LEVEL_IDS as EffortLevel[]) : null,
-      harness: rand() < 0.5 ? pick(HARNESS_IDS as Harness[]) : null,
-      harness_other: null,
+      harness: (harness = rand() < 0.5 ? pick(EXAMPLE_HARNESSES[planVendor(plan)]) : null),
+      harness_other: harness === 'other' ? EXAMPLE_HARNESS_OTHER[planVendor(plan)] ?? null : null,
       parallel_sessions: rand() < 0.3 ? Math.round(1 + rand() * 3) : null,
       hit_limit: hitLimit,
       // The limit can't outlast its own window: at most 5 hours, a week or a month.
