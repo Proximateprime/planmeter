@@ -208,7 +208,12 @@ export function renderCompare(): HTMLElement {
       const metric = metricValue(log, state.measure, state.basis);
       return [...usageCsvRow(log), metric === null ? '' : String(metric), outlierById.get(log.id) ? 'true' : 'false', log.note ?? ''];
     });
-    downloadText(`planmeter-export-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([header, ...rows]), 'text/csv;charset=utf-8;');
+    // Example rows get their own file name and a first column saying so, so made-up
+    // numbers can't pass for real ones once the file leaves the page.
+    const fake = state.showExample;
+    const table = fake ? [['example_data', ...header], ...rows.map((r) => ['made up', ...r])] : [header, ...rows];
+    const name = `planmeter-${fake ? 'EXAMPLE' : 'export'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    downloadText(name, toCsv(table), 'text/csv;charset=utf-8;');
   }
 
   function distinctModels(): string[] {
