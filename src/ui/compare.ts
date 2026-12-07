@@ -1,6 +1,7 @@
 import { LIMIT_WINDOWS, PLANS, TASK_TYPES, planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import { fetchUsageLogs } from '../lib/api';
 import { toCsv } from '../lib/csv';
+import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows';
 import { generateExampleData } from '../lib/example-data';
 import { DEFAULT_FILTERS, filterLogs, resolveDateRangePreset, type DateRangePreset, type LogFilters } from '../lib/filters';
 import {
@@ -200,64 +201,12 @@ export function renderCompare(): HTMLElement {
       for (const e of plan.entries) outlierById.set(e.log.id, e.isOutlier);
     }
 
-    const header = [
-      'work_date',
-      'plan',
-      'plan_other',
-      'price_usd',
-      'model',
-      'effort',
-      'harness',
-      'task_type',
-      'files_changed',
-      'lines_changed',
-      'agent_hours',
-      'prs',
-      'limit_pct',
-      'limit_window',
-      'hit_limit',
-      'time_to_limit_hours',
-      'retries_minutes',
-      `metric_${state.measure}_${state.basis}`,
-      'is_outlier_for_selected_metric',
-      'note',
-    ];
+    const header = [...USAGE_CSV_HEADER, `metric_${state.measure}_${state.basis}`, 'is_outlier_for_selected_metric', 'note'];
     const rows = filtered.map((log) => {
       const metric = metricValue(log, state.measure, state.basis);
-      return [
-        log.work_date,
-        log.plan,
-        log.plan_other ?? '',
-        String(log.price_usd),
-        log.model ?? '',
-        log.effort ?? '',
-        log.harness ?? '',
-        log.task_type,
-        log.files_changed === null ? '' : String(log.files_changed),
-        log.lines_changed === null ? '' : String(log.lines_changed),
-        log.agent_hours === null ? '' : String(log.agent_hours),
-        log.prs === null ? '' : String(log.prs),
-        String(log.limit_pct),
-        log.limit_window,
-        log.hit_limit === null ? '' : String(log.hit_limit),
-        log.time_to_limit_hours === null ? '' : String(log.time_to_limit_hours),
-        log.retries_minutes === null ? '' : String(log.retries_minutes),
-        metric === null ? '' : String(metric),
-        outlierById.get(log.id) ? 'true' : 'false',
-        log.note ?? '',
-      ];
+      return [...usageCsvRow(log), metric === null ? '' : String(metric), outlierById.get(log.id) ? 'true' : 'false', log.note ?? ''];
     });
-
-    const csv = toCsv([header, ...rows]);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `planmeter-export-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadText(`planmeter-export-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([header, ...rows]), 'text/csv;charset=utf-8;');
   }
 
   function distinctModels(): string[] {

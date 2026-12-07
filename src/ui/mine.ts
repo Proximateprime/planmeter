@@ -9,6 +9,8 @@ import {
   type UsageGroup,
 } from '../lib/my-usage';
 import { getMySessions, importMySessions, removeMySession, type MySession } from '../lib/personal-log';
+import { toCsv } from '../lib/csv';
+import { USAGE_CSV_HEADER, downloadText, usageCsvRow } from '../lib/export-rows';
 import { escapeHtml } from '../lib/safe-dom';
 import { routeHref } from './router';
 
@@ -33,18 +35,6 @@ function exampleSessions(): MySession[] {
       const { id: _id, created_at: _created, ...entry } = l;
       return { id: `example-${i}`, loggedAtMs: Date.now() - i * 3600_000, entry };
     });
-}
-
-function download(filename: string, text: string, type: string): void {
-  const blob = new Blob([text], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**
@@ -84,6 +74,7 @@ export function renderMine(): HTMLElement {
       <div class="cta-row">
         <a class="btn primary" href="${routeHref('log')}">Log a session</a>
         <button type="button" class="btn" id="mine-export" ${list.length === 0 || showExample ? 'disabled' : ''}>Download my sessions</button>
+        <button type="button" class="btn" id="mine-csv" ${list.length === 0 || showExample ? 'disabled' : ''}>Spreadsheet (CSV)</button>
         <input type="file" id="mine-import-file" accept="application/json,.json" class="visually-hidden" />
         <label class="btn" for="mine-import-file">Load a saved file</label>
       </div>
@@ -121,7 +112,11 @@ export function renderMine(): HTMLElement {
       render();
     });
     intro.querySelector('#mine-export')!.addEventListener('click', () => {
-      download(`planmeter-my-sessions-${new Date().toISOString().slice(0, 10)}.json`, exportMySessions(getMySessions()), 'application/json');
+      downloadText(`planmeter-my-sessions-${new Date().toISOString().slice(0, 10)}.json`, exportMySessions(getMySessions()), 'application/json');
+    });
+    intro.querySelector('#mine-csv')!.addEventListener('click', () => {
+      const rows = getMySessions().map((s) => [...usageCsvRow(s.entry), s.entry.note ?? '']);
+      downloadText(`planmeter-my-sessions-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([[...USAGE_CSV_HEADER, 'note'], ...rows]), 'text/csv;charset=utf-8;');
     });
     const fileInput = intro.querySelector<HTMLInputElement>('#mine-import-file')!;
     fileInput.addEventListener('change', () => {
