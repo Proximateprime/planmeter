@@ -1,3 +1,4 @@
+import { todayLocalDateString } from '../../src/lib/local-date';
 import { describe, expect, it } from 'vitest';
 import {
   isHoneypotTriggered,
@@ -74,9 +75,13 @@ describe('validateUsageLogDraft', () => {
     expect(result.errors.workDate).toBeTruthy();
   });
 
-  it('allows a work date of "tomorrow" (mirrors the DB check of today+1 UTC)', () => {
-    const result = validateUsageLogDraft(baseDraft({ workDate: '2026-06-16' }), NOW);
-    expect(result.valid).toBe(true);
+  it('allows today but not tomorrow in the local time zone', () => {
+    const today = todayLocalDateString(NOW);
+    expect(validateUsageLogDraft(baseDraft({ workDate: today }), NOW).valid).toBe(true);
+    const next = new Date(`${today}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    const tomorrow = next.toISOString().slice(0, 10);
+    expect(validateUsageLogDraft(baseDraft({ workDate: tomorrow }), NOW).errors.workDate).toBe("Date can't be in the future.");
   });
 
   it('rejects limit_pct of 0', () => {

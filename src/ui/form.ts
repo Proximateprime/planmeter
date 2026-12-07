@@ -301,8 +301,9 @@ export function renderForm(): HTMLElement {
   const limitOutcomeRadios = Array.from(section.querySelectorAll<HTMLInputElement>('input[name="limitOutcome"]'));
   const timeToLimitField = section.querySelector<HTMLElement>('#field-timeToLimit')!;
 
-  workDateInput.value = todayLocalDateString();
-  workDateInput.max = todayLocalDateString();
+  let defaultWorkDate = todayLocalDateString();
+  workDateInput.value = defaultWorkDate;
+  workDateInput.max = defaultWorkDate;
 
   // Start from the plan, task type, window, model and tool of the last session saved in this
   // browser, so a regular logger only fills in the numbers. A first visit starts blank, so
@@ -620,6 +621,13 @@ export function renderForm(): HTMLElement {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    // A tab left open past midnight: move the untouched default date on to today.
+    const today = todayLocalDateString();
+    if (today !== defaultWorkDate) {
+      if (workDateInput.value === defaultWorkDate) workDateInput.value = today;
+      workDateInput.max = today;
+      defaultWorkDate = today;
+    }
     clearErrors();
     setStatus('');
     setSaveStatus('');
