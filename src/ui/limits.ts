@@ -143,13 +143,9 @@ export function renderLimits(): HTMLElement {
       ${
         trend.weeks.length === 0
           ? '<p class="muted">No logs for this plan yet.</p>'
-          : `<div class="table-scroll"><table>
+          : `<div class="table-scroll"><table class="week-table">
               <thead><tr><th>Week of</th><th>Median work per 1%</th><th>Sessions</th></tr></thead>
-              <tbody>${trend.weeks
-                .slice(-12)
-                .reverse()
-                .map((w) => `<tr><td>${w.weekStart}</td><td>${formatNumber(w.medianWorkPerPct)}</td><td>${w.n}</td></tr>`)
-                .join('')}</tbody>
+              <tbody>${weekRows(trend.weeks.slice(-12).reverse())}</tbody>
             </table></div>`
       }
     `;
@@ -158,4 +154,26 @@ export function renderLimits(): HTMLElement {
 
   render();
   return section;
+}
+
+/** "Nov 30", with the year when it isn't this year. Week starts are dates, not instants. */
+function weekLabel(weekStart: string): string {
+  const d = new Date(`${weekStart}T00:00:00Z`);
+  const sameYear = d.getUTCFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
+}
+
+/** Week rows with a small bar beside each median, so the trend shows at a glance. */
+function weekRows(weeks: { weekStart: string; n: number; medianWorkPerPct: number | null }[]): string {
+  const max = Math.max(1e-9, ...weeks.map((w) => w.medianWorkPerPct ?? 0));
+  return weeks
+    .map((w) => {
+      const pct = w.medianWorkPerPct === null ? 0 : Math.max(2, Math.round((w.medianWorkPerPct / max) * 100));
+      return `<tr>
+        <td>${weekLabel(w.weekStart)}</td>
+        <td><div class="week-cell"><span class="week-value">${formatNumber(w.medianWorkPerPct)}</span><span class="week-bar" aria-hidden="true"><span style="width:${pct}%"></span></span></div></td>
+        <td>${w.n}</td>
+      </tr>`;
+    })
+    .join('');
 }

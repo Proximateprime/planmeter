@@ -973,6 +973,34 @@ details.manual-form > summary {
   color: var(--brand);
 }
 
+/* Limit changes, week by week: a small bar beside each median. */
+.week-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 12rem;
+}
+
+.week-value {
+  min-width: 4.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-bar {
+  flex: 1;
+  height: 0.5rem;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.week-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: 999px;
+}
+
 /* ---------------------------------------------------------------- review pass (Dec 7 2026)
    Header: "Log a session" is the one main action, so it's a button on the right. On
    phones the page links sit on one row you can swipe, instead of wrapping into a block. */
