@@ -1,4 +1,4 @@
-import { planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
+import { LIMIT_WINDOW_IDS, PLAN_IDS, TASK_TYPE_IDS, planLabel, type LimitWindow, type PlanId, type TaskType } from '../config/plans';
 import type { MySession } from './personal-log';
 import { median } from './stats';
 import type { UsageLogInsert } from './types';
@@ -149,9 +149,10 @@ function looksLikeSession(s: unknown): s is MySession {
     typeof o.id === 'string' &&
     typeof o.loggedAtMs === 'number' &&
     !!e &&
-    typeof e.plan === 'string' &&
-    typeof e.task_type === 'string' &&
-    typeof e.limit_window === 'string' &&
+    (PLAN_IDS as string[]).includes(e.plan as string) &&
+    (TASK_TYPE_IDS as string[]).includes(e.task_type as string) &&
+    (LIMIT_WINDOW_IDS as string[]).includes(e.limit_window as string) &&
+    o.loggedAtMs <= Date.now() + 86_400_000 &&
     typeof e.limit_pct === 'number' &&
     Number.isFinite(e.limit_pct) &&
     e.limit_pct > 0 &&

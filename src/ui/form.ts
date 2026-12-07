@@ -384,7 +384,23 @@ export function renderForm(): HTMLElement {
     setValue('#input-timeToLimitUnit', 'hours');
     noteInput.value = d.note.slice(0, MAX_NOTE_LENGTH);
     noteCounter.textContent = `${noteInput.value.length} / ${MAX_NOTE_LENGTH}`;
-    setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
+    // A value the menus don't list leaves that menu blank; say so instead of dropping it quietly.
+    const menus: [string, string, string][] = [
+      ['#input-taskType', d.taskType, 'task type'],
+      ['#input-limitWindow', d.limitWindow, 'limit window'],
+      ['#input-outcome', d.outcome ?? '', 'outcome'],
+      ['#input-effort', d.effort, 'effort'],
+      ['#input-harness', d.harness, 'harness'],
+    ];
+    if (taskTypeSelect.value === 'bugfix') menus.push(['#input-bugType', d.bugType ?? '', 'kind of bug']);
+    const cleared = menus
+      .filter(([sel, value]) => value !== '' && section.querySelector<HTMLSelectElement>(sel)!.value !== value)
+      .map(([, value, name]) => `${name} "${value}"`);
+    if (cleared.length > 0) {
+      setStatus(`Filled in, but these weren't options, so they're blank: ${cleared.join(', ')}. Pick them on the form, then press Save session.`, 'error');
+    } else {
+      setStatus("Filled in from your agent's report. Look it over, then press Save session.", 'info');
+    }
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 

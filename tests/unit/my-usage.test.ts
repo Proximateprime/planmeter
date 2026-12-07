@@ -136,3 +136,18 @@ describe('my usage edge cases', () => {
     expect(result.skipped).toBe(3);
   });
 });
+
+describe('import checks the known lists', () => {
+  it('skips unknown plans, tasks, windows and future timestamps', () => {
+    const rows = [
+      session({ plan: 'foo' as never }),
+      session({ task_type: 'cooking' as never }),
+      session({ limit_window: 'daily' as never }),
+      { ...session(), loggedAtMs: Date.now() + 10 * 86_400_000 },
+    ];
+    const ok = session();
+    const result = parseMySessionsImport(exportMySessions([...rows, ok]), []);
+    expect(result.sessions.map((s) => s.id)).toEqual([ok.id]);
+    expect(result.skipped).toBe(4);
+  });
+});

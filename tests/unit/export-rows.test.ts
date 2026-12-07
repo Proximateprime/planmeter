@@ -42,3 +42,10 @@ describe('usage CSV rows', () => {
     expect(csv).toContain("'=cmd");
   });
 });
+
+describe('usage CSV column order', () => {
+  it('keeps the original columns first, in their original order', () => {
+    expect(USAGE_CSV_HEADER.slice(0, 8)).toEqual(['work_date', 'plan', 'plan_other', 'price_usd', 'model', 'effort', 'harness', 'task_type']);
+    expect(USAGE_CSV_HEADER.slice(-4)).toEqual(['harness_other', 'parallel_sessions', 'outcome', 'bug_type']);
+  });
+});

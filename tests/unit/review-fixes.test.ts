@@ -203,3 +203,49 @@ describe('small fixes', () => {
     expect(isMissingOptionalColumn('violates check constraint')).toBe(false);
   });
 });
+
+describe('second review pass: paste box', () => {
+  const withLines = (...extra: string[]) => [...BLOCK, ...extra].join('\n');
+  const swap = (key: string, value: string) => BLOCK.map((l) => (l.startsWith(`${key}:`) ? `${key}: ${value}` : l));
+
+  it('reads a decimal comma as a decimal, not 10x the number', () => {
+    const d = parseAgentEntry([...swap('limit_pct', '0,5'), 'agent_hours: 1,5'].join('\n').replace('price_usd: 200', 'price_usd: 19,99'), '2026-06-10').draft;
+    expect(d.limitPct).toBe('0.5');
+    expect(d.agentHours).toBe('1.5');
+    expect(d.priceUsd).toBe('19.99');
+    expect(parseAgentEntry(withLines('lines_changed: 1,250'), '2026-06-10').draft.linesChanged).toBe('1250');
+  });
+
+  it('matches a plan written without its vendor name, and warns about unlisted plans', () => {
+    expect(parseAgentEntry(swap('plan', 'Copilot Pro').join('\n'), '2026-06-10').draft.plan).toBe('copilot_pro');
+    const unknown = parseAgentEntry(swap('plan', 'Claude Max').join('\n'), '2026-06-10');
+    expect(unknown.draft.plan).toBe('other');
+    expect(unknown.issues.join(' ')).toContain("isn't one of the listed plans");
+  });
+
+  it('uses the last plan line for the custom plan name too', () => {
+    const d = parseAgentEntry(withLines('plan: Windsurf Pro', 'plan: Zed Pro'), '2026-06-10').draft;
+    expect(d.planOther).toBe('Zed Pro');
+    const back = parseAgentEntry(withLines('plan: Windsurf Pro', 'plan: claude_pro'), '2026-06-10').draft;
+    expect(back.plan).toBe('claude_pro');
+    expect(back.planOther).toBe('');
+  });
+
+  it('skips a chat line that only mentions the header', () => {
+    const text = ['PlanMeter v1 report below:', '```', ...BLOCK, '```'].join('\n');
+    const parsed = parseAgentEntry(text, '2026-06-10');
+    expect(parsed.draft.plan).toBe('claude_max_20x');
+    expect(parsed.draft.limitPct).toBe('12');
+  });
+
+  it('stops at chat after a blank line, so a later "note:" can\'t overwrite the report', () => {
+    const parsed = parseAgentEntry(withLines('note: from the block', '', 'Logged! Let me know.', 'note: I also cleaned up'), '2026-06-10');
+    expect(parsed.draft.note).toBe('from the block');
+    expect(parsed.issues).toEqual([]);
+  });
+
+  it('warns that bug_type is dropped on a non-bugfix session', () => {
+    const checks = checkAgentEntry(parseAgentEntry(withLines('bug_type: ui'), '2026-06-10'), new Date('2026-06-10T12:00:00'));
+    expect(checks.some((c) => c.message.includes('only kept for bugfix'))).toBe(true);
+  });
+});

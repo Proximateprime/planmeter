@@ -93,6 +93,12 @@ export function resolvePlan(raw: string): PlanId | null {
   for (const p of PLANS) {
     if (squash(p.id) === target || squash(p.label) === target) return p.id;
   }
+  // Without the vendor's name: "Copilot Pro" for "GitHub Copilot Pro", "Max 20x". Only
+  // when exactly one plan fits, so "Pro" alone stays unmatched.
+  if (target.length >= 5) {
+    const fits = PLANS.filter((p) => p.id !== 'other' && squash(p.label).endsWith(target));
+    if (fits.length === 1) return fits[0].id;
+  }
   return null;
 }
 
@@ -107,9 +113,22 @@ const WINDOW_ALIASES: Record<string, string> = {
   month: 'monthly',
 };
 
+/**
+ * Commas in numbers: "1,250" is a thousands separator, "1,5" or "19,99" is a decimal
+ * comma. Anything else is left alone so the checks flag it rather than guessing.
+ */
+function normalizeCommas(raw: string): string {
+  return raw.replace(/\d[\d,]*(?:\.\d+)?/g, (num) => {
+    if (!num.includes(',')) return num;
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(num)) return num.replace(/,/g, '');
+    if (/^\d+,\d{1,2}$/.test(num)) return num.replace(',', '.');
+    return num;
+  });
+}
+
 function stripNumber(raw: string): string {
-  // Tolerate "18%", "$200" and "1,250" from agents.
-  return raw.trim().replace(/[%$,]/g, '');
+  // Tolerate "18%", "$200", "1,250" and "0,5" from agents.
+  return normalizeCommas(raw.trim().replace(/[%$\s]/g, ''));
 }
 
 type DurationUnit = 'minutes' | 'hours' | 'days';
@@ -127,7 +146,7 @@ const MINUTES_PER: Record<DurationUnit, number> = { minutes: 1, hours: 60, days:
  * wrong number.
  */
 export function parseDuration(raw: string, target: DurationUnit): string {
-  const cleaned = raw.trim().replace(/,/g, '');
+  const cleaned = normalizeCommas(raw.trim());
   const toTarget = (minutes: number) => String(Math.round((minutes / MINUTES_PER[target]) * 100) / 100); // DB keeps 2 decimals
 
   if (/^-?\d+(?:\.\d+)?$/.test(cleaned)) return cleaned;
@@ -166,10 +185,15 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
   const keys: string[] = [];
   const issues: string[] = [];
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const start = lines.findIndex((l) => l.trim().replace(/^[`>\s]+/, '').toUpperCase().startsWith(AGENT_ENTRY_HEADER.toUpperCase()));
+  const headerText = (l: string) => l.trim().replace(/^[`>\s]+/, '').toUpperCase();
+  const HEADER = AGENT_ENTRY_HEADER.toUpperCase();
+  // Prefer a line that is just the header; "PlanMeter v1 report below:" is chat about it.
+  let start = lines.findIndex((l) => /^PLANMETER V1:?\s*$/.test(headerText(l)));
+  if (start === -1) start = lines.findIndex((l) => headerText(l).startsWith(HEADER));
   if (start === -1) return { found: false, draft, keys, issues };
 
   let sawGap = false;
+  let unlistedPlan: string | null = null;
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i].trim().replace(/^>\s?/, '').replace(/^[-*]\s+/, '');
     if (line.startsWith('```')) break;
@@ -177,8 +201,9 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
       if (keys.length > 0) sawGap = true;
       continue;
     }
-    if (line.toUpperCase().startsWith(AGENT_ENTRY_HEADER.toUpperCase())) break; // a second block starts
+    if (line.toUpperCase().startsWith(HEADER)) break; // a second block starts
     const match = /^([A-Za-z_ ]+?)\s*[:=]\s*(.*)$/.exec(line);
+    if (!match && sawGap) break; // chat after the block, like "Logged! Let me know."
     if (!match) {
       issues.push(`Couldn't read the line "${line.slice(0, 60)}".`);
       continue;
@@ -208,12 +233,20 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
 
     if (key === 'plan') {
       const plan = resolvePlan(value);
-      if (plan) draft.plan = plan;
-      else {
+      const explicitOther = keys.includes('plan_other');
+      if (plan) {
+        draft.plan = plan;
+        if (!explicitOther) draft.planOther = '';
+      } else {
         // An unlisted plan name: log it as "other" with that name.
         draft.plan = 'other';
-        if (!draft.planOther) draft.planOther = value.slice(0, 60);
+        if (!explicitOther) draft.planOther = value.slice(0, 60);
+        unlistedPlan = value.slice(0, 60);
       }
+      continue;
+    }
+    if (key === 'plan_other') {
+      draft.planOther = value.slice(0, 60);
       continue;
     }
 
@@ -241,6 +274,9 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
     (draft[field] as string) = parsed;
   }
 
+  if (draft.plan === 'other' && unlistedPlan) {
+    issues.push(`"${unlistedPlan}" isn't one of the listed plans, so it will be logged under Other. Pick the plan on the form if it's listed.`);
+  }
   // A time to the limit implies they hit it.
   if (draft.timeToLimitValue !== '' && draft.limitOutcome === '') draft.limitOutcome = 'hit';
   // Missing effort means "not logged", which the form shows as blank.
@@ -312,6 +348,9 @@ export function checkAgentEntry(parsed: ParsedAgentEntry, now: Date = new Date()
   }
   if (d.taskType === 'bugfix' && (d.bugType ?? '') === '') {
     checks.push({ level: 'warn', message: 'Bugfix with no bug_type, so it won\'t count toward bug profiles.' });
+  }
+  if ((d.bugType ?? '') !== '' && d.taskType !== 'bugfix') {
+    checks.push({ level: 'warn', message: 'bug_type is only kept for bugfix sessions, so it will be dropped.' });
   }
   if ((d.outcome ?? '') === '') {
     checks.push({ level: 'warn', message: 'No outcome listed, so it won\'t count toward which model gets things done.' });

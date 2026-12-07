@@ -2,6 +2,7 @@ import type { UsageLogInsert } from './types';
 
 /** Columns every PlanMeter CSV export starts with, one per stored field. */
 export const USAGE_CSV_HEADER = [
+  // The original export's columns, in their original order, so old spreadsheets still line up.
   'work_date',
   'plan',
   'plan_other',
@@ -9,11 +10,7 @@ export const USAGE_CSV_HEADER = [
   'model',
   'effort',
   'harness',
-  'harness_other',
-  'parallel_sessions',
   'task_type',
-  'outcome',
-  'bug_type',
   'files_changed',
   'lines_changed',
   'agent_hours',
@@ -23,6 +20,11 @@ export const USAGE_CSV_HEADER = [
   'hit_limit',
   'time_to_limit_hours',
   'retries_minutes',
+  // Added later.
+  'harness_other',
+  'parallel_sessions',
+  'outcome',
+  'bug_type',
 ];
 
 const cell = (v: string | number | boolean | null | undefined): string => (v === null || v === undefined ? '' : String(v));
@@ -37,11 +39,7 @@ export function usageCsvRow(e: UsageLogInsert): string[] {
     cell(e.model),
     cell(e.effort),
     cell(e.harness),
-    cell(e.harness_other),
-    cell(e.parallel_sessions),
     e.task_type,
-    cell(e.outcome),
-    cell(e.bug_type),
     cell(e.files_changed),
     cell(e.lines_changed),
     cell(e.agent_hours),
@@ -51,6 +49,10 @@ export function usageCsvRow(e: UsageLogInsert): string[] {
     cell(e.hit_limit),
     cell(e.time_to_limit_hours),
     cell(e.retries_minutes),
+    cell(e.harness_other),
+    cell(e.parallel_sessions),
+    cell(e.outcome),
+    cell(e.bug_type),
   ];
 }
 

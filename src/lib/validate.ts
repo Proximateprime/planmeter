@@ -226,7 +226,7 @@ export function validateUsageLogDraft(draft: UsageLogDraft, now: Date = new Date
       errors.timeToLimitValue = 'Enter how long it took.';
     } else if (amount <= 0 || timeToLimitHours(amount, draft.timeToLimitUnit) > MAX_TIME_TO_LIMIT_HOURS) {
       errors.timeToLimitValue =
-        draft.timeToLimitUnit === 'days' ? 'Enter from 0 to 83 days.' : 'Enter from 0 to 2000 hours.';
+        draft.timeToLimitUnit === 'days' ? 'Enter from 0 to 83.3 days.' : 'Enter from 0 to 2000 hours.';
     } else {
       timeToLimitHoursValue = timeToLimitHours(amount, draft.timeToLimitUnit);
     }

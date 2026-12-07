@@ -141,6 +141,9 @@ export function renderMine(): HTMLElement {
           showExample = false;
         }
         render();
+      }).catch(() => {
+        notice = { text: "Couldn't read that file.", kind: 'error' };
+        render();
       });
     });
 
