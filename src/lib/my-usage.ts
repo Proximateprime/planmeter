@@ -135,7 +135,8 @@ export function summarizeMyUsage(sessions: MySession[], taskLabels: Record<strin
           .filter((e) => Number(e.price_usd) > 0 && Number(e.limit_pct) > 0)
           .map((e) => (Number(e.price_usd) * monthlyEquivalentPct(Number(e.limit_pct), e.limit_window)) / 100);
         const m = median(costs);
-        return m === null ? null : round2(m);
+        // Not rounded to cents here: a few % of a 5-hour window on a $20 plan is under a cent.
+        return m;
       })(),
     });
   }
@@ -227,4 +228,9 @@ export function parseMySessionsImport(text: string, existing: MySession[]): Impo
     sessions.push(s);
   }
   return { sessions, skipped: duplicates + unreadable, duplicates, unreadable, error: null };
+}
+
+/** "$0.42", or "under $0.01" for a session that costs less than a cent of the monthly price. */
+export function formatSessionCost(usd: number): string {
+  return usd < 0.005 ? 'under $0.01' : `$${usd.toFixed(2)}`;
 }

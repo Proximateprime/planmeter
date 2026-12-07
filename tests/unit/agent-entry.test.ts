@@ -96,6 +96,14 @@ describe('checkAgentEntry', () => {
     expect(msgs.some((m) => m.startsWith('warn:No outcome'))).toBe(true);
   });
 
+  it('reads "$200 (USD)" as 200 but keeps another currency for the checks', () => {
+    const usd = parseAgentEntry(SAMPLE.replace('price_usd: $200', 'price_usd: $200 (USD)'), TODAY);
+    expect(usd.draft.priceUsd).toBe('200');
+    expect(checkAgentEntry(usd, NOW).filter((c) => c.level === 'fail')).toEqual([]);
+    const eur = parseAgentEntry(SAMPLE.replace('price_usd: $200', 'price_usd: 200 (EUR)'), TODAY);
+    expect(checkAgentEntry(eur, NOW).some((c) => c.level === 'fail' && c.message.startsWith('price_usd'))).toBe(true);
+  });
+
   it('rejects a bad outcome value', () => {
     const text = SAMPLE.replace('outcome: fixed', 'outcome: maybe');
     const checks = checkAgentEntry(parseAgentEntry(text, TODAY), NOW);

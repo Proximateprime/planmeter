@@ -3,6 +3,7 @@ import { generateExampleData } from '../lib/example-data';
 import {
   MIN_PERSONAL_SAMPLE,
   exportMySessions,
+  formatSessionCost,
   parseMySessionsImport,
   summarizeMyUsage,
   type PlanWindowSummary,
@@ -270,7 +271,7 @@ export function renderMine(): HTMLElement {
       <div class="mine-stats">
         <div class="stat"><span class="stat-value">${pctText(o.medianPct)}</span><span class="stat-label">of the window per session (median)</span></div>
         <div class="stat"><span class="stat-value">${o.sessionsPerWindow ?? '—'}</span><span class="stat-label">session${o.sessionsPerWindow === 1 ? ' fits' : 's fit'} in a window</span></div>
-        ${s.medianSessionCostUsd !== null ? `<div class="stat"><span class="stat-value">$${s.medianSessionCostUsd.toFixed(2)}</span><span class="stat-label">of your monthly price per session (median)</span></div>` : ''}
+        ${s.medianSessionCostUsd !== null ? `<div class="stat"><span class="stat-value">${formatSessionCost(s.medianSessionCostUsd)}</span><span class="stat-label">of your monthly price per session (median)</span></div>` : ''}
         <div class="stat"><span class="stat-value">${o.n}</span><span class="stat-label">session${o.n === 1 ? '' : 's'} logged</span></div>
       </div>
       <p class="mine-headline">${headline}${o.rough ? ` <span class="muted">A rough guess until you've logged ${MIN_PERSONAL_SAMPLE} sessions on this plan and window (you have ${o.n}).</span>` : ''}</p>
@@ -326,3 +327,4 @@ export function renderMine(): HTMLElement {
   render();
   return section;
 }
+

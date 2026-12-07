@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportMySessions, parseMySessionsImport, summarizeMyUsage } from '../../src/lib/my-usage';
+import { exportMySessions, formatSessionCost, parseMySessionsImport, summarizeMyUsage } from '../../src/lib/my-usage';
 import type { MySession } from '../../src/lib/personal-log';
 import type { UsageLogInsert } from '../../src/lib/types';
 
@@ -207,5 +207,13 @@ describe('cost per session and import counts', () => {
     const result = parseMySessionsImport(JSON.stringify(file), [a]);
     expect(result).toMatchObject({ duplicates: 1, unreadable: 1, skipped: 2 });
     expect(result.sessions).toHaveLength(0);
+  });
+});
+
+describe('formatSessionCost', () => {
+  it('shows cents, and says "under $0.01" instead of $0.00 for a tiny share', () => {
+    expect(formatSessionCost(0.42)).toBe('$0.42');
+    expect(formatSessionCost(0.0027)).toBe('under $0.01');
+    expect(formatSessionCost(0.005)).toBe('$0.01');
   });
 });
