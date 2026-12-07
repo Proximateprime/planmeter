@@ -79,3 +79,21 @@ describe('nowFor in far-east time zones', () => {
     expect(todayLocalDateString(nowFor(logs, true))).toBe('2026-12-06');
   });
 });
+
+describe('harness names in a pasted report', () => {
+  it('reads common spellings of listed tools', () => {
+    expect(parseAgentEntry('PLANMETER v1\nplan: claude_pro\nharness: Claude Code', TODAY).draft.harness).toBe('claude_code');
+    expect(parseAgentEntry('PLANMETER v1\nplan: claude_pro\nharness: codex', TODAY).draft.harness).toBe('codex_cli');
+  });
+
+  it('logs an unlisted tool as Other with its name', () => {
+    const r = parseAgentEntry('PLANMETER v1\nplan: supergrok\nharness: T3 Code', TODAY);
+    expect(r.draft.harness).toBe('other');
+    expect(r.draft.harnessOther).toBe('T3 Code');
+  });
+
+  it('keeps an explicit harness_other', () => {
+    const r = parseAgentEntry('PLANMETER v1\nplan: supergrok\nharness_other: Grok bot\nharness: T3 Code', TODAY);
+    expect(r.draft.harnessOther).toBe('Grok bot');
+  });
+});

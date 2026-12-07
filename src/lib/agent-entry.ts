@@ -1,4 +1,4 @@
-import { PLAN_BY_ID, PLANS, type PlanId } from '../config/plans';
+import { HARNESS_IDS, PLAN_BY_ID, PLANS, type PlanId } from '../config/plans';
 import { validateUsageLogDraft, type UsageLogDraft } from './validate';
 import type { UsageLogInsert } from './types';
 
@@ -197,6 +197,18 @@ const TASK_TYPE_ALIASES: Record<string, string> = {
   ops: 'devops',
   infra: 'devops',
   ci: 'devops',
+};
+
+/** Other names for the listed tools. */
+const HARNESS_ALIASES: Record<string, string> = {
+  claudecode: 'claude_code',
+  claude: 'claude_code',
+  codex: 'codex_cli',
+  codexcli: 'codex_cli',
+  openai_codex: 'codex_cli',
+  cursor_agent: 'cursor',
+  cursor_cli: 'cursor',
+  devin_ai: 'devin',
 };
 
 /** Other names agents and people use for a block key. */
@@ -423,6 +435,18 @@ export function parseAgentEntry(text: string, today: string): ParsedAgentEntry {
       const v = value.toLowerCase();
       const map: Record<string, string> = { done: 'done', fixed: 'done', yes: 'done', success: 'done', partial: 'partial', partly: 'partial', failed: 'failed', fail: 'failed', no: 'failed', not_fixed: 'failed' };
       draft.outcome = map[v.replace(/\s+/g, '_')] ?? v;
+      continue;
+    }
+
+    if (key === 'harness') {
+      const id = alias(HARNESS_ALIASES, value.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
+      if ((HARNESS_IDS as string[]).includes(id) || id === '') {
+        draft.harness = id;
+      } else {
+        // A tool the form doesn't list (T3 Code, a Grok bot, Aider): Other, with its name.
+        draft.harness = 'other';
+        if (!keys.includes('harness_other')) draft.harnessOther = value.slice(0, 60);
+      }
       continue;
     }
 
