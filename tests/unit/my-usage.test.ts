@@ -56,6 +56,9 @@ describe('summarizeMyUsage', () => {
     const [s] = summarizeMyUsage(
       [
         session({ task_type: 'feature', limit_pct: 10 }),
+        session({ task_type: 'feature', limit_pct: 10 }),
+        session({ task_type: 'feature', limit_pct: 10 }),
+        session({ task_type: 'bugfix', limit_pct: 30 }),
         session({ task_type: 'bugfix', limit_pct: 30 }),
         session({ task_type: 'bugfix', limit_pct: 30 }),
       ],
@@ -63,6 +66,19 @@ describe('summarizeMyUsage', () => {
     );
     expect(s.byTask[0].label).toBe('Bugfix');
     expect(s.heaviestTask).toEqual({ label: 'Bugfix', timesLightest: 3 });
+  });
+
+  it("doesn't turn a task type with one or two sessions into advice", () => {
+    const [s] = summarizeMyUsage(
+      [
+        session({ task_type: 'feature', limit_pct: 10 }),
+        session({ task_type: 'feature', limit_pct: 10 }),
+        session({ task_type: 'feature', limit_pct: 10 }),
+        session({ task_type: 'bugfix', limit_pct: 30 }),
+      ],
+      { feature: 'Feature', bugfix: 'Bugfix' },
+    );
+    expect(s.heaviestTask).toBeNull();
   });
 
   it('groups models ignoring case, lightest first, and reports how often work got done', () => {
