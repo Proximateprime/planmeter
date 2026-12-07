@@ -1087,7 +1087,8 @@ nav.main-nav {
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    margin: 0 -0.25rem;
+    /* No negative side margin: it pushed the page 4px wider than a phone screen. */
+    margin: 0;
   }
   nav.main-nav::-webkit-scrollbar {
     display: none;
