@@ -137,3 +137,55 @@ describe('round trip and the skill file', () => {
     expect(resolvePlan('__proto__')).toBeNull();
   });
 });
+
+describe('reports copied with markdown or in other shapes', () => {
+  const TODAY = '2026-12-07';
+
+  it('reads a block with **bold** keys and `code` values', () => {
+    const p = parseAgentEntry(
+      '**PLANMETER v1**\n**plan:** Claude Max 20x\n**price_usd:** $200\n**task_type:** Bug fix\n**files_changed:** 3\n**limit_pct:** 12%\n**limit_window:** 5 hours\n**work_date:** 2026-12-07\n**model:** `Opus 5.5`',
+      TODAY,
+    );
+    expect(p.found).toBe(true);
+    expect(p.draft).toMatchObject({ plan: 'claude_max_20x', priceUsd: '200', taskType: 'bugfix', filesChanged: '3', limitPct: '12', limitWindow: '5h', model: 'Opus 5.5' });
+    expect(p.issues).toEqual([]);
+  });
+
+  it('reads a markdown table and skips its header rows', () => {
+    const p = parseAgentEntry(
+      '## PLANMETER v1\n| key | value |\n|---|---|\n| plan | supergrok |\n| price_usd | 30 |\n| task_type | docs |\n| agent_hours | 1h 15m |\n| limit_pct | 4 |\n| limit_window | monthly |\n| work_date | 2026-12-07 |',
+      TODAY,
+    );
+    expect(p.draft).toMatchObject({ plan: 'supergrok', priceUsd: '30', taskType: 'docs', agentHours: '1.25', limitPct: '4', limitWindow: 'monthly' });
+    expect(p.issues).toEqual([]);
+  });
+
+  it('reads a JSON report', () => {
+    const p = parseAgentEntry(
+      'Here you go:\n```json\n{"plan":"claude_max_5x","price_usd":100,"task_type":"refactor","files_changed":7,"limit_pct":15,"limit_window":"5h","work_date":"2026-12-07","hit_limit":false}\n```',
+      TODAY,
+    );
+    expect(p.found).toBe(true);
+    expect(p.draft).toMatchObject({ plan: 'claude_max_5x', filesChanged: '7', limitWindow: '5h', limitOutcome: 'not_hit' });
+  });
+
+  it('reads common other names for keys', () => {
+    const p = parseAgentEntry('PLANMETER v1\nPlan: claude_pro\nPrice: 20\nTask: feature\nFiles: 4\nLimit %: 30\nWindow: weekly\nDate: 2026-12-06', TODAY);
+    expect(p.draft).toMatchObject({ priceUsd: '20', taskType: 'feature', filesChanged: '4', limitPct: '30', limitWindow: 'weekly', workDate: '2026-12-06' });
+    expect(p.issues).toEqual([]);
+  });
+
+  it('reads a slash date only when the month is clear', () => {
+    const at = (d: string) => parseAgentEntry(`PLANMETER v1\nwork_date: ${d}`, TODAY).draft.workDate;
+    expect(at('12/05/2026')).toBe('12/05/2026'); // May 12 or December 5: left for the person
+    expect(at('11/25/2026')).toBe('2026-11-25');
+    expect(at('25/11/2026')).toBe('2026-11-25');
+    expect(at('2026/11/25')).toBe('2026-11-25');
+  });
+
+  it('keeps underscores and single stars inside a note', () => {
+    const p = parseAgentEntry('PLANMETER v1\n*plan*: claude_pro\nnote: Fixed the __init__ bug in a *small* module', TODAY);
+    expect(p.draft.plan).toBe('claude_pro');
+    expect(p.draft.note).toBe('Fixed the __init__ bug in a *small* module');
+  });
+});
